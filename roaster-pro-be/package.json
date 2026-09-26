@@ -1,0 +1,38 @@
+{
+  "name": "roaster-pro-be",
+  "version": "1.0.0",
+  "description": "RosterPro API — Fastify + MongoDB",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "dev:memory": "node --env-file-if-exists=.env scripts/dev-memory.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fastify/cookie": "^11.1.2",
+    "@fastify/cors": "^11.3.0",
+    "@fastify/env": "^7.0.0",
+    "@fastify/helmet": "^13.1.1",
+    "@fastify/jwt": "^10.2.2",
+    "@fastify/rate-limit": "^11.2.0",
+    "@fastify/sensible": "^6.0.5",
+    "ajv-keywords": "^5.1.0",
+    "bcryptjs": "^3.0.3",
+    "fastify": "^5.12.5",
+    "fastify-mailer": "^2.3.1",
+    "fastify-plugin": "^6.0.0",
+    "mongoose": "^9.10.2",
+    "nodemailer": "^10.0.10"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.3.0"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

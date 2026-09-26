@@ -1,0 +1,14 @@
+# Local dependencies: MongoDB + Mailpit (catches every email the API sends).
+#   docker compose up -d
+services:
+  mongo:
+    image: mongo:8
+    ports: ["27017:27017"]
+    volumes: [mongo-data:/data/db]
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # web inbox
+volumes:
+  mongo-data:
