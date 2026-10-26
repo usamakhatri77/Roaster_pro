@@ -1,0 +1,135 @@
+import { ACCESS } from '../../config/access.policy.js';
+import { AppError } from '../../lib/errors.js';
+import { body, hhmm, idParams, isoDate, objectId, optionalStr, query } from '../../lib/schema.js';
+import { normalizeAuPhone } from '../../lib/validators.js';
+import { findEmployee, listEmployeeDocs } from '../employees/employee.service.js';
+import { createRosterService } from '../rosters/roster.service.js';
+import { createRequestSchema } from '../rosters/roster.schemas.js';
+import { createTimesheetService } from '../timesheets/timesheet.service.js';
+import { SHIFT_TIMES } from '../users/user.model.js';
+
+const range = query({ from: isoDate, to: isoDate }, ['from', 'to']);
+const position = {
+  anyOf: [
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: { lat: { type: 'number', minimum: -90, maximum: 90 }, lng: { type: 'number', minimum: -180, maximum: 180 }, accuracy: { type: 'number', minimum: 0 } },
+      required: ['lat', 'lng'],
+    },
+    { type: 'null' },
+  ],
+};
+const clockLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
+
+const availabilitySchema = body({
+  availability: {
+    type: 'array',
+    maxItems: 21,
+    items: { type: 'object', additionalProperties: false, properties: { day: { type: 'integer', minimum: 0, maximum: 6 }, start: hhmm, end: hhmm }, required: ['day', 'start', 'end'] },
+  },
+  preferences: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      outlets: { type: 'array', items: objectId, maxItems: 20 },
+      times: { type: 'array', items: { type: 'string', enum: SHIFT_TIMES }, uniqueItems: true },
+      notes: optionalStr(500),
+    },
+  },
+});
+
+const profileSchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    minProperties: 1,
+    properties: {
+      phone: optionalStr(30),
+      address: optionalStr(300),
+      emergencyContact: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { name: optionalStr(80), phone: optionalStr(30), relationship: optionalStr(40) },
+      },
+    },
+  },
+};
+
+const presentProfile = (u) => ({
+  firstName: u.firstName,
+  lastName: u.lastName,
+  employeeId: u.employeeId,
+  position: u.position ?? '',
+  outlet: u.outlet ? String(u.outlet) : null,
+  employmentType: u.employmentType ?? null,
+  phone: u.phone ?? '',
+  address: u.address ?? '',
+  emergencyContact: { name: u.emergencyContact?.name ?? '', phone: u.emergencyContact?.phone ?? '', relationship: u.emergencyContact?.relationship ?? '' },
+  availability: u.availability ?? [],
+  preferences: { outlets: (u.preferences?.outlets ?? []).map(String), times: u.preferences?.times ?? [], notes: u.preferences?.notes ?? '' },
+});
+
+/** Mounted at /api/me. The employee self-service portal: roster, requests, clocking, timesheets, profile. */
+export default async function portalRoutes(app) {
+  const roster = createRosterService();
+  const timesheets = createTimesheetService();
+  const me = app.access(ACCESS.selfService);
+
+  // --- Roster ---
+  app.get('/roster', { ...me, schema: range }, async (req) => ({ shifts: await roster.myShifts(req.user, req.query) }));
+  app.get('/open-shifts', me, async (req) => ({ shifts: await roster.openShifts(req.user) }));
+  app.get('/colleagues', me, async (req) => ({
+    colleagues: (await listEmployeeDocs(req.user.company._id))
+      .filter((e) => String(e._id) !== String(req.user._id))
+      .map((e) => ({ id: String(e._id), name: `${e.firstName} ${e.lastName}`, position: e.position ?? '' })),
+  }));
+
+  // --- Shift requests ---
+  app.get('/requests', me, async (req) => ({ requests: await roster.listRequests(req.user, { status: 'all', requester: req.user._id }) }));
+  app.post('/requests', { ...me, schema: createRequestSchema }, async (req, reply) => {
+    reply.code(201);
+    return { request: await roster.createRequest(req.user, req.body) };
+  });
+  app.delete('/requests/:id', { ...me, schema: idParams }, async (req) => {
+    await roster.cancelRequest(req.user, req.params.id);
+    return { ok: true };
+  });
+
+  // --- Clock in / out ---
+  app.get('/clock', me, async (req) => timesheets.clockStatus(req.user));
+  app.post('/clock/in', { ...me, ...clockLimit, schema: body({ position }, []) }, async (req) => timesheets.clockIn(req.user, { position: req.body?.position, ip: req.ip }));
+  app.post('/clock/out', { ...me, ...clockLimit, schema: body({ position, note: optionalStr(300) }, []) }, async (req) =>
+    timesheets.clockOut(req.user, { position: req.body?.position, note: req.body?.note, ip: req.ip }),
+  );
+  app.post('/clock/break/start', { ...me, ...clockLimit }, async (req) => timesheets.startBreak(req.user));
+  app.post('/clock/break/end', { ...me, ...clockLimit }, async (req) => timesheets.endBreak(req.user));
+  app.get('/timesheets', { ...me, schema: range }, async (req) => timesheets.myEntries(req.user, req.query));
+
+  // --- Availability, preferences and personal details ---
+  app.get('/profile', me, async (req) => ({ profile: presentProfile(req.user) }));
+
+  app.put('/availability', { ...me, schema: availabilitySchema }, async (req) => {
+    const user = await findEmployee(req.user.company._id, req.user._id);
+    const bad = req.body.availability.findIndex((w) => w.start === w.end);
+    if (bad >= 0) throw AppError.badRequest('VALIDATION_ERROR', 'Start and end must differ.', { [`availability.${bad}`]: 'Start and end must differ.' });
+    user.availability = req.body.availability;
+    user.preferences = req.body.preferences;
+    await user.save();
+    return { profile: presentProfile(user) };
+  });
+
+  app.patch('/profile', { ...me, schema: profileSchema }, async (req) => {
+    const user = await findEmployee(req.user.company._id, req.user._id);
+    const { phone, address, emergencyContact } = req.body;
+    const fields = {};
+    if (phone !== undefined && phone !== '' && !normalizeAuPhone(phone)) fields.phone = 'Enter a 10-digit Australian number.';
+    if (emergencyContact?.phone && !normalizeAuPhone(emergencyContact.phone)) fields['emergencyContact.phone'] = 'Enter a 10-digit Australian number.';
+    if (Object.keys(fields).length) throw AppError.badRequest('VALIDATION_ERROR', 'Please fix the highlighted fields.', fields);
+    if (phone !== undefined) user.phone = phone ? normalizeAuPhone(phone) : '';
+    if (address !== undefined) user.address = address;
+    if (emergencyContact) user.emergencyContact = { ...emergencyContact, phone: emergencyContact.phone ? normalizeAuPhone(emergencyContact.phone) : '' };
+    await user.save();
+    return { profile: presentProfile(user) };
+  });
+}
