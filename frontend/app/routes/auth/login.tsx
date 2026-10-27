@@ -14,19 +14,19 @@ import {
   type MfaChallenge,
 } from "~/features/auth";
 
-export const meta = () => [{ title: pageTitle("Sign in") }];
+export const meta = () => [{ title: pageTitle("Login") }];
 
 type Mode = "staff" | "employee";
 
 const MODES = [
-  { value: "staff" as const, label: "Staff", icon: "work" },
+  { value: "staff" as const, label: "Business manager", icon: "work" },
   { value: "employee" as const, label: "Employee", icon: "badge" },
 ];
 
 /**
  * /login — staff (email → password → MFA) or employee (company → ID → PIN).
  * `?as=employee` opens the employee tab, `?notice=…` shows a banner, `?email=` prefills.
- * After sign-in the guest layout redirects to `?redirectTo` or the user's home.
+ * After login the guest layout redirects to `?redirectTo` or the user's home.
  */
 export default function Login() {
   const { signIn } = useAuth();
@@ -61,7 +61,7 @@ export default function Login() {
         <MfaForm challenge={challenge} onSuccess={signIn} onBack={backToCredentials} />
       ) : (
         <>
-          <SegmentedControl label="Sign in as" options={MODES} value={mode} onChange={setMode} />
+          <SegmentedControl label="Login as" options={MODES} value={mode} onChange={setMode} />
           {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
           {expiredReason && <Alert tone="warning">{expiredReason}</Alert>}
           {mode === "staff" ? (

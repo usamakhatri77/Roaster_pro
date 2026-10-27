@@ -6,7 +6,7 @@
 features/auth/
   api.ts            typed calls to /api/auth/*
   AuthProvider.tsx  user + status ("loading" | "authenticated" | "guest"), signIn/signOut
-  components/guards RequireAuth (protected layout) · GuestOnly (sign-in pages layout)
+  components/guards RequireAuth (protected layout) · GuestOnly (login pages layout)
   paths.ts          URLs, homePathFor(user), safeRedirect(), login notices
   content.ts        hero copy for the left panel
   components/       AuthLayout, StaffLoginForm, EmployeeLoginForm, MfaForm, EmailSentPanel, …
@@ -15,7 +15,7 @@ routes/auth/*.tsx   pages composing the above
 
 **Session.** The API sets an **httpOnly cookie** (`rp_session`) holding a signed JWT.
 JavaScript never sees the token. On boot, `AuthProvider` calls `GET /api/auth/me` to learn
-who's signed in. In dev, Vite proxies `/api` to the API, so the cookie is same-origin.
+who's logged in. In dev, Vite proxies `/api` to the API, so the cookie is same-origin.
 In production, serve both behind one domain, or set `VITE_API_URL` and CORS/cookie settings
 on the API.
 
@@ -23,11 +23,11 @@ on the API.
 
 - `RequireAuth` wraps app pages. Guests are sent to `/login?redirectTo=<where they were>`;
   after a sign-out, to `/login?notice=signed-out`.
-- `GuestOnly` wraps sign-in pages. Once `signIn(user)` runs, it redirects to `redirectTo`
+- `GuestOnly` wraps login pages. Once `signIn(user)` runs, it redirects to `redirectTo`
   (validated by `safeRedirect`, so only same-site paths) or `homePathFor(user)`. Pages
-  therefore never navigate after signing in; they just call `signIn`.
+  therefore never navigate after logging in; they just call `signIn`.
 
-## Staff sign-in (email + password + MFA)
+## Staff login (email + password + MFA)
 
 ```
 StaffLoginForm ── POST /auth/login ──► { user }                    → signIn → redirect
@@ -39,12 +39,12 @@ MfaForm ── POST /auth/mfa/verify { challengeId, code } ──► { user } �
 
 - MFA is required for admin, HR, payroll and manager roles, or any user with `mfaEnabled`.
   The 6-digit code is **emailed** and valid for 10 minutes, with 5 attempts.
-- "Keep me signed in" → 30-day persistent cookie; otherwise a 12-hour session cookie.
+- "Keep me logged in" → 30-day persistent cookie; otherwise a 12-hour session cookie.
 - `403 EMAIL_NOT_VERIFIED` → the error banner offers "Resend confirmation email".
 - `429 ACCOUNT_LOCKED` after 5 wrong passwords (15-minute lock).
 - An expired or exhausted challenge sends the user back to step 1 with a warning.
 
-## Employee sign-in (company + employee ID + PIN)
+## Employee login (company + employee ID + PIN)
 
 ```
 EmployeeLoginForm ── GET /auth/companies/:slug (debounced, shows the ✓ company chip)

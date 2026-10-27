@@ -12,7 +12,7 @@
    ```ts
    layout("routes/protected-layout.tsx", [route("dashboard", …), route("timesheets", "routes/timesheets.tsx")]),
    ```
-Guests are now redirected to `/login?redirectTo=/timesheets` and come back after signing in.
+Guests are now redirected to `/login?redirectTo=/timesheets` and come back after logging in.
 
 ## Add a staff screen to the app shell
 
@@ -30,7 +30,7 @@ if (user?.role === "employee") return <Navigate to="/dashboard" replace />;
 ```
 For many pages, make a `RequireRole` layout next to `RequireAuth` in `features/auth/components/guards.tsx`.
 
-## Send users somewhere different after sign-in
+## Send users somewhere different after login
 
 Edit `homePathFor(user)` in `features/auth/paths.ts`, e.g. employees → `/portal`.
 

@@ -129,8 +129,8 @@ log collection yet; public holidays are a NSW list in the policy file.
 ## Testing
 
 `npm test` boots the real app against `mongodb-memory-server` with a capturing mail transport,
-then drives the HTTP API with `app.inject()`. It covers sign-up → confirmation → MFA sign-in,
-validation errors, password reset and session revocation, employee PIN sign-in and lockout,
+then drives the HTTP API with `app.inject()`. It covers sign-up → confirmation → MFA login,
+validation errors, password reset and session revocation, employee PIN login and lockout,
 and logout. `test/workforce.test.js` unit-tests the hour classification, roster rules,
 auto-scheduler and geofence decisions, then drives conflict → publish → portal visibility, swap
 approval, geofence-blocked clock-in → breaks → flagged clock-out → approval, and role checks.

@@ -65,7 +65,7 @@ beforeEach(async () => {
 });
 
 describe('sign up and email confirmation', () => {
-  test('registers, blocks sign-in until confirmed, then signs in with MFA', async () => {
+  test('registers, blocks login until confirmed, then logs in with MFA', async () => {
     const reg = await post('/register', signup);
     assert.equal(reg.statusCode, 201);
     assert.equal(reg.json().email, 'aisha.rahman@example.com');
@@ -161,8 +161,8 @@ describe('password recovery', () => {
   });
 });
 
-describe('employee sign in', () => {
-  test('company lookup, PIN sign-in and lockout', async () => {
+describe('employee login', () => {
+  test('company lookup, PIN login and lockout', async () => {
     const company = await Company.create({ name: 'Harbour & Co.', slug: 'harbourco', meta: '5 outlets · Sydney' });
     await User.create({ firstName: 'Aisha', lastName: 'Rahman', company: company._id, employeeId: 'EMP-1042', pinHash: await hashSecret('246810') });
 

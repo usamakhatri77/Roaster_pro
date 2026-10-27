@@ -8,7 +8,7 @@ Inline message box.
 
 ```tsx
 <Alert tone="success">Password updated.</Alert>
-<Alert tone="danger" title="Couldn't sign in" action={<Button variant="text" size="sm">Retry</Button>}>
+<Alert tone="danger" title="Couldn't log in" action={<Button variant="text" size="sm">Retry</Button>}>
   Email or password is incorrect.
 </Alert>
 <Alert tone="brand" icon="science">Demo credentials: â€¦</Alert>
@@ -33,7 +33,7 @@ Full-panel outcome: "Check your inbox", "Email confirmed", "Link expired", 404â€
 <StatusMessage
   icon="verified" tone="success" eyebrow="All set" title="Email confirmed"
   description="Your account is active."
-  actions={<ButtonLink to="/login" fullWidth>Continue to sign in</ButtonLink>}
+  actions={<ButtonLink to="/login" fullWidth>Continue to login</ButtonLink>}
 >
   {/* optional extra content between description and actions */}
 </StatusMessage>

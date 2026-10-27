@@ -19,7 +19,7 @@ export interface MfaFormProps {
   onBack: (reason?: string) => void;
 }
 
-/** Step 2 of staff sign-in: the 6-digit code emailed to the user. */
+/** Step 2 of staff login: the 6-digit code emailed to the user. */
 export function MfaForm({ challenge: initial, onSuccess, onBack }: MfaFormProps) {
   const [challenge, setChallenge] = useState(initial);
   const [secondsLeft, restartCooldown] = useCountdown(initial.resendAfter);
@@ -80,7 +80,7 @@ export function MfaForm({ challenge: initial, onSuccess, onBack }: MfaFormProps)
 
       <div className="flex flex-col gap-2">
         <Button type="submit" fullWidth loading={form.submitting}>
-          Verify and sign in
+          Verify and log in
         </Button>
         <Button variant="text" fullWidth size="md" onClick={resend} disabled={secondsLeft > 0}>
           {secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : "Resend code"}

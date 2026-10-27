@@ -23,11 +23,11 @@ inline and everything else as a banner.
 | `MFA_INVALID` | 400 | wrong MFA code (`fields.code` says how many attempts remain) |
 | `INVALID_CREDENTIALS` | 401 | wrong email/password or employee ID/PIN |
 | `UNAUTHENTICATED` / `SESSION_EXPIRED` | 401 | no, bad, or revoked session |
-| `EMAIL_NOT_VERIFIED` | 403 | sign-in before confirming email |
+| `EMAIL_NOT_VERIFIED` | 403 | login before confirming email |
 | `FORBIDDEN` | 403 | role not allowed |
 | `COMPANY_NOT_FOUND` | 404 | unknown company identifier |
 | `EMAIL_TAKEN` | 409 | registration with an existing email |
-| `ACCOUNT_LOCKED` | 429 | 5 failed sign-ins → locked for 15 minutes |
+| `ACCOUNT_LOCKED` | 429 | 5 failed logins → locked for 15 minutes |
 | `RESEND_COOLDOWN` | 429 | MFA resend within 30 s |
 | `RATE_LIMITED` | 429 | per-IP route limit hit |
 
@@ -209,5 +209,5 @@ TimeEntry = { "id", "employee": { "id", "name", "employeeId" }, "outlet": { "id"
 | `PUT /availability` | `{ availability: [{ day: 0–6 (Mon–Sun), start, end }], preferences }` — empty list = available any time |
 | `PATCH /profile` | any of `phone, address, emergencyContact{name,phone,relationship}` (AU phone numbers) |
 
-## Notifications — `/api/notifications` 🔒 any signed-in user
+## Notifications — `/api/notifications` 🔒 any logged-in user
 `GET /` → `{ notifications: [{ id, title, body, link, read, createdAt }], unread }` · `POST /read` `{ ids? }` (all when omitted). Kept 90 days.

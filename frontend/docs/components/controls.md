@@ -3,7 +3,7 @@
 ## Checkbox — `Checkbox.tsx`
 
 ```tsx
-<Checkbox label="Keep me signed in" checked={remember} onCheckedChange={setRemember} />
+<Checkbox label="Keep me logged in" checked={remember} onCheckedChange={setRemember} />
 <Checkbox label={<>I agree to the <a href="/terms">terms</a></>} {...form.checkbox("agree")} />
 ```
 
@@ -19,7 +19,7 @@ Pill switch between a few modes. Rendered as a `tablist`, and the arrow keys mov
 
 ```tsx
 <SegmentedControl
-  label="Sign in as"
+  label="Login as"
   value={mode}
   onChange={setMode}
   options={[

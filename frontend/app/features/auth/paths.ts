@@ -10,7 +10,7 @@ export const AUTH_PATHS = {
   forgotPin: "/forgot-pin",
 } as const;
 
-/** Where a user lands after signing in. Change per role here. */
+/** Where a user lands after logging in. Change per role here. */
 export function homePathFor(user: User) {
   return user.role === "employee" ? "/portal" : "/dashboard";
 }
@@ -22,10 +22,10 @@ export function safeRedirect(to: string | null | undefined) {
 
 /** Banners the login page can show, selected with `?notice=<key>`. */
 export const LOGIN_NOTICES = {
-  verified: { tone: "success", text: "Email confirmed. Sign in to get started." },
-  reset: { tone: "success", text: "Password updated. Sign in with your new password." },
+  verified: { tone: "success", text: "Email confirmed. Log in to get started." },
+  reset: { tone: "success", text: "Password updated. Log in with your new password." },
   "signed-out": { tone: "brand", text: "You've been signed out." },
-  expired: { tone: "warning", text: "Your session ended. Please sign in again." },
+  expired: { tone: "warning", text: "Your session ended. Please log in again." },
 } as const;
 
 export type LoginNotice = keyof typeof LOGIN_NOTICES;

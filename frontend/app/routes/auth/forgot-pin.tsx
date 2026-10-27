@@ -12,10 +12,10 @@ export default function ForgotPin() {
         icon="pin"
         eyebrow="Employee help"
         title="Forgot your PIN?"
-        description="For security, PINs can only be reset by your manager or HR. Ask them to issue a new PIN from your team profile, then sign in again."
+        description="For security, PINs can only be reset by your manager or HR. Ask them to issue a new PIN from your team profile, then log in again."
         actions={
           <ButtonLink to={loginUrl({ as: "employee" })} fullWidth leftIcon="arrow_back">
-            Back to employee sign in
+            Back to employee login
           </ButtonLink>
         }
       />

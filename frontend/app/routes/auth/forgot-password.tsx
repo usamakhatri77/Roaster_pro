@@ -31,7 +31,7 @@ export default function ForgotPassword() {
           onResend={() => authApi.forgotPassword(sentTo)}
           footer={
             <p className="type-label">
-              <TextLink to={loginUrl({ email: sentTo })}>Back to sign in</TextLink>
+              <TextLink to={loginUrl({ email: sentTo })}>Back to login</TextLink>
             </p>
           }
         />
@@ -48,7 +48,7 @@ export default function ForgotPassword() {
             Send reset link
           </Button>
           <p className="text-center type-label text-body">
-            Remembered it? <TextLink to={AUTH_PATHS.login}>Back to sign in</TextLink>
+            Remembered it? <TextLink to={AUTH_PATHS.login}>Back to login</TextLink>
           </p>
         </form>
       )}

@@ -8,7 +8,7 @@ type Status = "loading" | "authenticated" | "guest";
 interface AuthContextValue {
   user: User | null;
   status: Status;
-  /** Store the user returned by a sign-in endpoint. */
+  /** Store the user returned by a login endpoint. */
   signIn: (user: User) => void;
   /** Ends the session on the server and locally. Protected pages then redirect to /login with a notice. */
   signOut: (reason?: LoginNotice) => Promise<void>;
@@ -20,7 +20,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-/** Holds the signed-in user. The session itself lives in an httpOnly cookie. */
+/** Holds the logged-in user. The session itself lives in an httpOnly cookie. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<Status>("loading");

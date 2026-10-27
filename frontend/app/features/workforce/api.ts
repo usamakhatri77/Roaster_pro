@@ -65,7 +65,7 @@ export const workforceApi = {
   exportUrl: (from: string, to: string) => `${API_BASE}/timesheets/export.csv?${qs({ from, to })}`,
 };
 
-/** Every signed-in user. */
+/** Every logged-in user. */
 export const notificationsApi = {
   list: () => api.get<{ notifications: AppNotification[]; unread: number }>("/notifications"),
   markRead: (ids?: string[]) => api.post<Ok>("/notifications/read", ids ? { ids } : {}),

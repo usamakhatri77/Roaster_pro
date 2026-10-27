@@ -16,7 +16,7 @@ export const AUTH_POLICY = {
   /** Minimum gap between two "resend" emails. */
   resendCooldownSeconds: 30,
 
-  /** Session length without / with "Keep me signed in". */
+  /** Session length without / with "Keep me logged in". */
   sessionShortSeconds: 12 * 60 * 60,
   sessionLongSeconds: 30 * 24 * 60 * 60,
 

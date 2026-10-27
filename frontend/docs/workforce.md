@@ -17,7 +17,7 @@ the frontend displays what the API decides.
 | `/portal/timesheet` | employees | Hours per day with approval status |
 | `/portal/me` | employees | Availability & preferences, personal details, sign out |
 
-After sign-in, `homePathFor()` sends employees to `/portal` and everyone else to `/dashboard`.
+After login, `homePathFor()` sends employees to `/portal` and everyone else to `/dashboard`.
 `routes/staff-layout.tsx` and `routes/portal/layout.tsx` redirect people who land in the wrong one.
 
 ## How the roster works
@@ -93,4 +93,4 @@ lib/format.ts         hours, money, distance, plural
 ## Not built yet (depends on other modules)
 
 Payslips, leave, appraisals and bank details in the portal (Modules 05, 06, 09, 11, 12); web
-push notifications (in-app only for now); employee MFA (employees sign in with company + ID + PIN).
+push notifications (in-app only for now); employee MFA (employees log in with company + ID + PIN).

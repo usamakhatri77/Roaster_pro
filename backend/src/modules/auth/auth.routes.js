@@ -31,12 +31,12 @@ export default async function authRoutes(app) {
     return ok;
   });
 
-  // --- Staff sign in (email + password, then MFA when required) ---
+  // --- Staff login (email + password, then MFA when required) ---
   app.post('/login', { schema: s.loginSchema, ...limit(10) }, async (req, reply) => respond(reply, await auth.login(req.body)));
   app.post('/mfa/verify', { schema: s.mfaVerifySchema, ...limit(10) }, async (req, reply) => respond(reply, await auth.verifyMfa(req.body)));
   app.post('/mfa/resend', { schema: s.mfaResendSchema, ...limit(5) }, async (req) => auth.resendMfa(req.body));
 
-  // --- Employee sign in (company + employee ID + PIN) ---
+  // --- Employee login (company + employee ID + PIN) ---
   app.get('/companies/:slug', { schema: s.companyParamsSchema, ...limit(30) }, async (req) => ({
     company: await auth.findCompany(req.params.slug),
   }));

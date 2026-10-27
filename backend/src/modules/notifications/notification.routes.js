@@ -2,7 +2,7 @@ import { listNotifications, markRead } from './notification.service.js';
 
 const objectId = { type: 'string', pattern: '^[a-f0-9]{24}$' };
 
-/** Mounted at /api/notifications — for every signed-in user. */
+/** Mounted at /api/notifications — for every logged-in user. */
 export default async function notificationRoutes(app) {
   const signedIn = { preHandler: app.authenticate };
 

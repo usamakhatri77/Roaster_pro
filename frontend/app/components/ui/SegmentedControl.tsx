@@ -11,7 +11,7 @@ export interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
-  /** Accessible name for the group, e.g. "Sign in as". */
+  /** Accessible name for the group, e.g. "Login as". */
   label: string;
   className?: string;
 }

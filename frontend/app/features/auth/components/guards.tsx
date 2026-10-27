@@ -4,7 +4,7 @@ import { useAuth } from "../AuthProvider";
 import { homePathFor, loginUrl, safeRedirect } from "../paths";
 
 /**
- * Layout route: only signed-in users get through.
+ * Layout route: only logged-in users get through.
  * Visitors go to /login?redirectTo=…; after a sign-out they go to /login?notice=<reason>.
  */
 export function RequireAuth() {
@@ -18,7 +18,7 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** Layout route: signed-in users are sent on (to ?redirectTo or their home) instead of seeing sign-in pages. */
+/** Layout route: logged-in users are sent on (to ?redirectTo or their home) instead of seeing login pages. */
 export function GuestOnly() {
   const { status, user } = useAuth();
   const [params] = useSearchParams();

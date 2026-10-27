@@ -10,7 +10,7 @@ import { AUTH_POLICY } from '../config/auth.policy.js';
  * scripts can never read it.
  *
  * Adds:
- *   reply.startSession(user, { remember })   sign in
+ *   reply.startSession(user, { remember })   log in
  *   reply.endSession()                       sign out
  *   app.authenticate                         preHandler: requires a session, sets request.user
  *   app.authorize(...roles)                  preHandler: requires one of the roles
@@ -45,11 +45,11 @@ export default fp(
       try {
         payload = await request.jwtVerify();
       } catch {
-        throw AppError.unauthorized('UNAUTHENTICATED', 'Please sign in to continue.');
+        throw AppError.unauthorized('UNAUTHENTICATED', 'Please log in to continue.');
       }
       const user = await User.findById(payload.sub).populate('company');
       if (!user || !user.isActive || user.tokenVersion !== payload.tv) {
-        throw AppError.unauthorized('SESSION_EXPIRED', 'Your session has ended. Please sign in again.');
+        throw AppError.unauthorized('SESSION_EXPIRED', 'Your session has ended. Please log in again.');
       }
       request.user = user;
     });

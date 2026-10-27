@@ -9,7 +9,7 @@ import { Button, ButtonLink, buttonStyles } from "~/components/ui";
 <Button type="submit" fullWidth rightIcon="arrow_forward" loading={form.submitting}>Continue</Button>
 <Button variant="secondary" leftIcon="arrow_back" onClick={back}>Back</Button>
 <Button tone="danger" variant="secondary" leftIcon="delete">Delete</Button>
-<ButtonLink to="/login" variant="subtle">Sign in</ButtonLink>
+<ButtonLink to="/login" variant="subtle">Login</ButtonLink>
 ```
 
 ## Props

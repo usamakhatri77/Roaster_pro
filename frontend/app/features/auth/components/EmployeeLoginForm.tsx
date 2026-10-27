@@ -19,7 +19,7 @@ const validate = createValidator<Values>({
   pin: [required("Enter your PIN."), matches(/^\d{6}$/, "PIN is 6 digits.")],
 });
 
-/** Employee sign-in: company identifier + employee ID + 6-digit PIN. */
+/** Employee login: company identifier + employee ID + 6-digit PIN. */
 export function EmployeeLoginForm({ onSuccess }: { onSuccess: (user: User) => void }) {
   const saved = storage.get(REMEMBER_KEY, { company: "", employeeId: "" });
   const form = useForm<Values>({ ...saved, pin: "", rememberDevice: true }, validate);
@@ -35,8 +35,8 @@ export function EmployeeLoginForm({ onSuccess }: { onSuccess: (user: User) => vo
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-[22px]">
       <SectionHeader
-        eyebrow="Employee sign in"
-        title="Sign in to your workplace"
+        eyebrow="Employee login"
+        title="Log in to your workplace"
         description="Enter your company identifier, then your employee ID and PIN."
       />
 
@@ -72,7 +72,7 @@ export function EmployeeLoginForm({ onSuccess }: { onSuccess: (user: User) => vo
       </div>
 
       <Button type="submit" fullWidth rightIcon="arrow_forward" loading={form.submitting}>
-        Sign in
+        Login
       </Button>
 
       <p className="flex items-start gap-2.5 type-caption leading-relaxed text-body">

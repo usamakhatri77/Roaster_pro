@@ -24,7 +24,7 @@ npm run dev     # API on :4000 (in-memory DB + demo data) and web on :5173
 Or one at a time: `npm run dev:api` / `npm run dev:web`. Also `npm test` (API tests),
 `npm run typecheck` and `npm run build` (frontend).
 
-Open http://localhost:5173 and sign in as `manager@harbourandco.com.au` / `RosterPro2026!`
+Open http://localhost:5173 and log in as `manager@harbourandco.com.au` / `RosterPro2026!`
 (the MFA code is printed in the API log) for the roster builder, timesheets and locations, or as
 employee `harbourco` / `EMP-1042` / `246810` for the portal (clock in with the "Demo: location"
 picker set to the outlet). `payroll@harbourandco.com.au` (same password) can process timesheets.

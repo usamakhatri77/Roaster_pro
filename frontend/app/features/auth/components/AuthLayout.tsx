@@ -14,7 +14,7 @@ export interface AuthHeroProps {
 export interface AuthLayoutProps {
   hero: AuthHeroProps;
   children: ReactNode;
-  /** Form column width: sm = 400px (sign in), md = 440px (sign up). */
+  /** Form column width: sm = 400px (login), md = 440px (sign up). */
   width?: "sm" | "md";
 }
 

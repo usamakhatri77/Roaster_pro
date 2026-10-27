@@ -121,7 +121,7 @@ export default function UiKit() {
         <Section title="Checkbox · SegmentedControl · Stepper" doc="components/controls.md">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="flex flex-col gap-3">
-              <Checkbox label="Keep me signed in" checked={checked} onCheckedChange={setChecked} />
+              <Checkbox label="Keep me logged in" checked={checked} onCheckedChange={setChecked} />
               <Checkbox label="With an error" error="Please accept the terms to continue." />
             </div>
             <SegmentedControl
@@ -129,7 +129,7 @@ export default function UiKit() {
               value={mode}
               onChange={setMode}
               options={[
-                { value: "staff", label: "Staff", icon: "work" },
+                { value: "staff", label: "Business manager", icon: "work" },
                 { value: "employee", label: "Employee", icon: "badge" },
               ]}
             />

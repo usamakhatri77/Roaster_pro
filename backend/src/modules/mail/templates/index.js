@@ -34,13 +34,13 @@ export const templates = {
   }),
 
   mfaCode: ({ name, code, minutes }) => ({
-    subject: `${code} is your RosterPro sign-in code`,
-    text: `Hi ${name},\n\nYour sign-in code is ${code}. It expires in ${minutes} minutes.`,
+    subject: `${code} is your RosterPro login code`,
+    text: `Hi ${name},\n\nYour login code is ${code}. It expires in ${minutes} minutes.`,
     html: layout({
-      preheader: `Your sign-in code is ${code}.`,
+      preheader: `Your login code is ${code}.`,
       body: [
-        html.heading('Your sign-in code'),
-        html.p(`Hi ${html.escape(name)}, enter this code to finish signing in.`),
+        html.heading('Your login code'),
+        html.p(`Hi ${html.escape(name)}, enter this code to finish logging in.`),
         html.code(code),
         html.muted(`The code expires in ${minutes} minutes. Never share it — RosterPro staff will never ask for it.`),
       ].join(''),

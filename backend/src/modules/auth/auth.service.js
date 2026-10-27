@@ -106,21 +106,21 @@ export function createAuthService(app) {
         throw AppError.unauthorized('INVALID_CREDENTIALS', 'Email or password is incorrect.');
       }
       if (!user.emailVerifiedAt) {
-        throw AppError.forbidden('EMAIL_NOT_VERIFIED', 'Confirm your email address before signing in.');
+        throw AppError.forbidden('EMAIL_NOT_VERIFIED', 'Confirm your email address before logging in.');
       }
       return requiresMfa(user) ? startMfaChallenge(user, remember) : { user, remember };
     },
 
     async verifyMfa({ challengeId, code }) {
       const challenge = await findChallenge(challengeId, 'mfa');
-      if (!challenge) throw AppError.badRequest('CHALLENGE_EXPIRED', 'This sign-in attempt has expired. Please sign in again.');
+      if (!challenge) throw AppError.badRequest('CHALLENGE_EXPIRED', 'This login attempt has expired. Please log in again.');
 
       if (!tokenMatches(challenge, code)) {
         challenge.attempts += 1;
         const left = P.mfaMaxAttempts - challenge.attempts;
         if (left <= 0) {
           await challenge.deleteOne();
-          throw AppError.tooMany('CHALLENGE_EXPIRED', 'Too many incorrect codes. Please sign in again.');
+          throw AppError.tooMany('CHALLENGE_EXPIRED', 'Too many incorrect codes. Please log in again.');
         }
         await challenge.save();
         const message = `That code is not valid. ${left} attempt${left === 1 ? '' : 's'} left.`;
@@ -135,7 +135,7 @@ export function createAuthService(app) {
 
     async resendMfa({ challengeId }) {
       const challenge = await findChallenge(challengeId, 'mfa');
-      if (!challenge) throw AppError.badRequest('CHALLENGE_EXPIRED', 'This sign-in attempt has expired. Please sign in again.');
+      if (!challenge) throw AppError.badRequest('CHALLENGE_EXPIRED', 'This login attempt has expired. Please log in again.');
       if (onCooldown(challenge)) throw AppError.tooMany('RESEND_COOLDOWN', 'Please wait a moment before requesting another code.');
       const user = await User.findById(challenge.user);
       return startMfaChallenge(user, Boolean(challenge.meta?.remember));

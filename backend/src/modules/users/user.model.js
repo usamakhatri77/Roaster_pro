@@ -18,9 +18,9 @@ const availabilitySchema = new mongoose.Schema(
 );
 
 /**
- * One collection for everybody who can sign in.
- * - Staff sign in with `email` + `passwordHash`.
- * - Employees sign in with `company` + `employeeId` + `pinHash`.
+ * One collection for everybody who can log in.
+ * - Staff log in with `email` + `passwordHash`.
+ * - Employees log in with `company` + `employeeId` + `pinHash`.
  * Secret fields are `select: false`; ask for them explicitly with `.select('+passwordHash')`.
  */
 const userSchema = new mongoose.Schema(
@@ -109,7 +109,7 @@ userSchema.methods.isLocked = function isLocked() {
   return Boolean(this.lockUntil && this.lockUntil > new Date());
 };
 
-/** Counts a failed sign-in and locks the account once the policy limit is reached. */
+/** Counts a failed login and locks the account once the policy limit is reached. */
 userSchema.methods.registerFailedAttempt = function registerFailedAttempt() {
   this.failedLoginAttempts = (this.failedLoginAttempts ?? 0) + 1;
   if (this.failedLoginAttempts >= AUTH_POLICY.maxFailedAttempts) {

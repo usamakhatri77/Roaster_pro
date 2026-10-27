@@ -77,7 +77,7 @@ export default function Signup() {
             Continue
           </Button>
           <p className="text-center type-label text-body">
-            Already have an account? <TextLink to={AUTH_PATHS.login}>Sign in</TextLink>
+            Already have an account? <TextLink to={AUTH_PATHS.login}>Login</TextLink>
           </p>
         </form>
       )}
@@ -131,7 +131,7 @@ export default function Signup() {
           onResend={() => authApi.resendVerification(sent.email)}
           footer={
             <p className="type-label">
-              <TextLink to={AUTH_PATHS.login}>Back to sign in</TextLink>
+              <TextLink to={AUTH_PATHS.login}>Back to login</TextLink>
             </p>
           }
         />

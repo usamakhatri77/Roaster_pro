@@ -41,10 +41,10 @@ export default function VerifyEmail() {
           tone="success"
           eyebrow="All set"
           title="Email confirmed"
-          description="Your account is active. Sign in to get started."
+          description="Your account is active. Log in to get started."
           actions={
             <ButtonLink to={loginUrl({ notice: "verified" })} fullWidth rightIcon="arrow_forward">
-              Continue to sign in
+              Continue to login
             </ButtonLink>
           }
         />
@@ -58,12 +58,12 @@ export default function VerifyEmail() {
           title="We couldn't confirm your email"
           description={
             <>
-              {state.message} Try signing in — if your account still needs confirming, you'll be offered a new link.
+              {state.message} Try logging in — if your account still needs confirming, you'll be offered a new link.
             </>
           }
           actions={
             <ButtonLink to={loginUrl()} fullWidth>
-              Go to sign in
+              Go to login
             </ButtonLink>
           }
         />

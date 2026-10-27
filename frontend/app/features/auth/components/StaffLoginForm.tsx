@@ -19,7 +19,7 @@ export interface StaffLoginFormProps {
   onMfaRequired: (challenge: MfaChallenge) => void;
 }
 
-/** Step 1 of staff sign-in: work email + password. Hands over to MFA when the API asks for it. */
+/** Step 1 of staff login: work email + password. Hands over to MFA when the API asks for it. */
 export function StaffLoginForm({ defaultEmail = "", onSuccess, onMfaRequired }: StaffLoginFormProps) {
   const form = useForm({ email: defaultEmail, password: "", remember: true }, validate);
   const [resent, setResent] = useState(false);
@@ -39,7 +39,7 @@ export function StaffLoginForm({ defaultEmail = "", onSuccess, onMfaRequired }: 
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-[22px]">
-      <SectionHeader eyebrow="Sign in" title="Welcome back" description="Use your work email to continue." />
+      <SectionHeader eyebrow="Login" title="Welcome back" description="Use your work email to continue." />
 
       {resent ? (
         <Alert tone="success">If that account is waiting for confirmation, we've sent a new link.</Alert>
@@ -60,7 +60,7 @@ export function StaffLoginForm({ defaultEmail = "", onSuccess, onMfaRequired }: 
       <TextField label="Password" type="password" leftIcon="lock" placeholder="Minimum 12 characters" autoComplete="current-password" {...form.field("password")} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Checkbox label="Keep me signed in" {...form.checkbox("remember")} />
+        <Checkbox label="Keep me logged in" {...form.checkbox("remember")} />
         <TextLink to={`${AUTH_PATHS.forgotPassword}${form.values.email ? `?email=${encodeURIComponent(form.values.email)}` : ""}`}>
           Forgot password?
         </TextLink>

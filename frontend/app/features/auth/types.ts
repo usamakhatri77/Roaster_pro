@@ -22,7 +22,7 @@ export interface User {
   lastLoginAt?: string;
 }
 
-/** Returned by staff sign-in when a second factor is needed. */
+/** Returned by staff login when a second factor is needed. */
 export interface MfaChallenge {
   mfaRequired: true;
   challengeId: string;

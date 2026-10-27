@@ -3,7 +3,7 @@ import { type RouteConfig, index, layout, route } from "@react-router/dev/routes
 export default [
   index("routes/index.tsx"),
 
-  // Sign-in pages — signed-in users are redirected away.
+  // Login pages — logged-in users are redirected away.
   layout("routes/guest-layout.tsx", [
     route("login", "routes/auth/login.tsx"),
     route("signup", "routes/auth/signup.tsx"),
@@ -11,7 +11,7 @@ export default [
     route("forgot-pin", "routes/auth/forgot-pin.tsx"),
   ]),
 
-  // Email links — work whether or not someone is signed in.
+  // Email links — work whether or not someone is logged in.
   route("verify-email", "routes/auth/verify-email.tsx"),
   route("reset-password", "routes/auth/reset-password.tsx"),
 
