@@ -8,6 +8,7 @@ import { Outlet } from '../outlets/outlet.model.js';
 import { autoSchedule } from './roster.autoschedule.js';
 import { blockingIssues, checkRoster, shiftSpan } from './roster.rules.js';
 import { Shift } from './shift.model.js';
+import { approvedLeaveDates } from '../leave/leave.service.js';
 import { ShiftRequest } from './shift-request.model.js';
 import { RosterTemplate } from './template.model.js';
 
@@ -92,14 +93,16 @@ export function periodOf(from, days = 7, policy = WORKFORCE_POLICY) {
 export function createRosterService() {
   /** Draft shifts in the period plus one day either side (for overlap / rest checks), and the people. */
   async function loadPeriod(company, period) {
-    const [shifts, employeeDocs, outlets] = await Promise.all([
+    const [shifts, employeeDocs, outlets, leave] = await Promise.all([
       Shift.find({
         company,
         $or: [{ date: { $gte: addDays(period.from, -1), $lte: addDays(period.to, 1) } }, { 'live.date': { $gte: period.from, $lte: period.to } }],
       }),
       listEmployeeDocs(company),
       Outlet.find({ company, isActive: true }).lean(),
+      approvedLeaveDates(company, addDays(period.from, -1), addDays(period.to, 1)),
     ]);
+    const ruleEmployee = (e) => toRuleEmployee(e, leave.get(String(e._id)));
     const within = (date) => date >= period.from && date <= period.to;
     const active = shifts.filter((s) => !s.deletedAt && s.date >= addDays(period.from, -1) && s.date <= addDays(period.to, 1));
     // A shift belongs to the period if its draft or its published copy falls inside it,
@@ -109,12 +112,12 @@ export function createRosterService() {
     const outletCode = new Map(outlets.map((o) => [String(o._id), o.code || o.name]));
     const issues = checkRoster({
       shifts: active.map((s) => toRuleShift(s)),
-      employees: new Map(employeeDocs.map((e) => [String(e._id), toRuleEmployee(e)])),
+      employees: new Map(employeeDocs.map((e) => [String(e._id), ruleEmployee(e)])),
       from: period.from,
       days: period.days,
       outletLabel: (id) => outletCode.get(id) ?? '',
     });
-    return { all: shifts.filter(touches), active: active.filter(inPeriod), around: active, employeeDocs, issues };
+    return { all: shifts.filter(touches), active: active.filter(inPeriod), around: active, employeeDocs, issues, ruleEmployee };
   }
 
   async function findShift(company, id) {
@@ -131,7 +134,8 @@ export function createRosterService() {
   }
 
   async function assertCanTake(company, employeeDoc, shift) {
-    const issues = blockingIssues(toRuleEmployee(employeeDoc), toRuleShift(shift), await shiftsAround(company, employeeDoc._id, shift.date));
+    const leave = await approvedLeaveDates(company, shift.date, shift.date, employeeDoc._id);
+    const issues = blockingIssues(toRuleEmployee(employeeDoc, leave.get(String(employeeDoc._id))), toRuleShift(shift), await shiftsAround(company, employeeDoc._id, shift.date));
     if (issues.length) throw AppError.conflict('BREAKS_ROSTER_RULES', `${nameOf(employeeDoc)} can't take this shift: ${issues[0].message}`);
   }
 
@@ -237,12 +241,12 @@ export function createRosterService() {
     async autoSchedule(user, { from, days }) {
       const company = user.company._id;
       const period = periodOf(from, days);
-      const { active, around, employeeDocs } = await loadPeriod(company, period);
+      const { active, around, employeeDocs, ruleEmployee } = await loadPeriod(company, period);
       const open = active.filter((s) => !s.employee).map((s) => toRuleShift(s));
       const { assignments, unfilled } = autoSchedule({
         openShifts: open,
         shifts: around.filter((s) => s.employee).map((s) => toRuleShift(s)),
-        employees: employeeDocs.map(toRuleEmployee),
+        employees: employeeDocs.map(ruleEmployee),
       });
       await Promise.all(assignments.map((a) => Shift.updateOne({ _id: a.shiftId, company }, { employee: a.employeeId })));
       return { assigned: assignments.length, unfilled: unfilled.length };

@@ -83,3 +83,32 @@ export const auPhone =
   (message = "Enter a 10-digit Australian number."): Rule =>
   (v) =>
     /^0[2-478]\d{8}$/.test(String(v ?? "").replace(/[\s()-]/g, "").replace(/^\+61/, "0")) ? undefined : message;
+
+/** Runs `rule` only when the field has a value — for optional fields. */
+export const optional =
+  (rule: Rule): Rule =>
+  (v, values) =>
+    String(v ?? "").trim() === "" ? undefined : rule(v, values);
+
+/** Six-digit BSB, with or without the dash. Mirrors normalizeBsb() in the API. */
+export const bsb =
+  (message = "Enter a 6-digit BSB."): Rule =>
+  (v) =>
+    /^\d{6}$/.test(String(v ?? "").replace(/[\s-]/g, "")) ? undefined : message;
+
+export const accountNumber =
+  (message = "Account numbers are 5–9 digits."): Rule =>
+  (v) =>
+    /^\d{5,9}$/.test(String(v ?? "").replace(/\s/g, "")) ? undefined : message;
+
+/** A non-negative number, e.g. a rate or a budget. */
+export const nonNegativeNumber =
+  (message = "Enter a number."): Rule =>
+  (v) =>
+    String(v ?? "").trim() !== "" && Number(v) >= 0 ? undefined : message;
+
+/** Lower-case letters, numbers and dashes, 3–30 long — the employee login identifier. */
+export const slug =
+  (message = "Use 3–30 lower-case letters, numbers or dashes."): Rule =>
+  (v) =>
+    /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(String(v ?? "")) ? undefined : message;

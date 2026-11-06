@@ -8,7 +8,9 @@ src/
     env.schema.js           every env var, validated by @fastify/env → app.config
     auth.policy.js          every tunable auth rule (lockout, MFA roles, TTLs, session length)
     workforce.policy.js     roster rules, break table, pay multipliers, public holidays, clock windows, geofence
-    access.policy.js        role groups for workforce routes (mirrored in the frontend)
+    payroll.policy.js       pay periods, PAYG coefficients, super rate, leave accrual, ABA codes, STP mode
+    hr.policy.js            leave types, onboarding checklist, appraisal KPIs / bands / bonuses
+    access.policy.js        role groups for every route (mirrored in the frontend)
   plugins/                  cross-cutting infrastructure (fastify-plugin, so decorators are global)
     security.js             @fastify/sensible, helmet, cors (credentials), rate-limit (opt-in per route)
     mongoose.js             connect, sync indexes, disconnect on close → app.mongoose
@@ -23,6 +25,7 @@ src/
     time.js                 local dates as 'YYYY-MM-DD', minutes ↔ 'HH:MM', zone conversion (Intl)
     hours.js                award interpretation: classifyHours() → ordinary/evening/weekend/PH/overtime
     geo.js                  haversine distance, IP / CIDR matching
+    pdf.js                  dependency-free PDF writer (Helvetica text, lines, boxes) for payslips and reports
   modules/                  one folder per domain
     auth/                   auth.routes.js (thin) · auth.schemas.js (JSON Schema) · auth.service.js (use-cases)
     users/user.model.js     staff + employees in one collection
@@ -37,7 +40,15 @@ src/
     geofence/               verifyLocation() + alert model
     notifications/          in-app notifications (notify, notifyManagers) and routes
     portal/                 /api/me — the employee self-service surface
-    dashboard/              one aggregate endpoint for the staff dashboard
+    dashboard/              one aggregate endpoint for the staff dashboard (incl. wage cost vs budget)
+    companies/              workplace setup, settings, staff invites (company.service.js)
+    employees/team.service  HR profiles, add employee + one-time PIN, masked pay details
+    leave/                  leave requests, balances, liability; approvedLeaveDates() feeds roster rules
+    payroll/                pay.engine.js (gross to net, PAYG), aba.js, stp.js, payslip.pdf.js — pure;
+                            pay-run.model.js, payroll.service.js, routes
+    onboarding/             new-hire checklists with self-ticking tasks
+    appraisals/             reviews: self-assessment → score → sign → acknowledge, PIP, bonus band
+    reports/                workforce cost from timesheets, CSV and PDF
 scripts/                    seed.js, dev-memory.js, demo-data.js
 test/                       integration tests through app.inject()
 ```
@@ -126,6 +137,40 @@ only at clock events and rounded to ~1 m; a partial unique index guarantees one 
 notifications are in-app only (push/email can be added inside `notification.service.js`); no audit
 log collection yet; public holidays are a NSW list in the policy file.
 
+## Payroll & HR design (Modules 05–13)
+
+**Pure engines again.** `payroll/pay.engine.js` (`calculatePay`, `paygWithholding`), `aba.js`
+(`generateAba`) and `stp.js` (`buildPayEvent`) take plain objects and are unit-tested directly.
+`payroll.service.js` loads documents and calls them.
+
+**Pay runs are snapshots.** A `PayRun` holds one item per employee (= the payslip) with name, rate,
+lines, bank last 4 and YTD copied in at calculation time, so payslips never change afterwards.
+draft (recalculate / discard) → approved (timesheets processed, leave accrued via `$inc`, bonuses
+marked paid) → completed (ABA generated, STP lodged, payslips published). Periods repeat every 14
+days from `company.payroll.periodStart`.
+
+**Tax and super** use ATO Schedule 1 scale 2 / scale 1 coefficients and the 12% guarantee on
+ordinary time earnings, all in `payroll.policy.js` — demo values to verify each financial year.
+
+**ABA** is generated from decrypted account numbers at the moment it's requested and stored on
+the run for download; it always includes a balancing debit so the file nets to zero.
+
+**STP** runs in `simulate` mode: the pay event is built and stored with a `SIM-STP-…` receipt,
+nothing is sent. Real lodgement needs an ATO-approved sending service provider plugged into
+`stp.js → lodge()`.
+
+**Leave ↔ roster.** Approving leave deducts the balance atomically (only if it still covers the
+hours) and unassigns the employee's draft and published shifts in the range. `approvedLeaveDates()`
+feeds `toRuleEmployee(user, leaveDates)`, and `checkRoster` raises an `ON_LEAVE` error, so
+re-rostering them is blocked like any other hard rule.
+
+**Secrets.** Bank account numbers and TFNs are AES-256-GCM encrypted (`ENCRYPTION_KEY`) and only
+ever leave the API masked; the full account number is decrypted only to build the ABA file.
+
+**Workplace setup.** Sign-up creates a `manager` with no company. `POST /api/companies` creates the
+company, its first outlet and the pay period anchor, and promotes the caller to `admin`. Admins
+invite other staff by email (a 72-hour password-reset token as the invite link).
+
 ## Testing
 
 `npm test` boots the real app against `mongodb-memory-server` with a capturing mail transport,
@@ -134,3 +179,7 @@ validation errors, password reset and session revocation, employee PIN login and
 and logout. `test/workforce.test.js` unit-tests the hour classification, roster rules,
 auto-scheduler and geofence decisions, then drives conflict → publish → portal visibility, swap
 approval, geofence-blocked clock-in → breaks → flagged clock-out → approval, and role checks.
+`test/payroll-hr.test.js` unit-tests PAYG, gross to net, ABA records and the PDF writer, then runs
+against the seeded demo workplace: workplace setup, staff invites, access groups, adding an
+employee, leave approval blocking the roster, a full pay run to portal payslips, onboarding
+auto-tasks and the appraisal cycle.

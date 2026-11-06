@@ -1,5 +1,5 @@
 import type { Position } from "~/hooks/useGeolocation";
-import { api } from "~/lib/api";
+import { API_BASE, api } from "~/lib/api";
 import type {
   AppNotification,
   AttendanceRow,
@@ -26,14 +26,14 @@ type Ok = { ok: true };
 const qs = (params: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined && e[1] !== "").map(([k, v]) => [k, String(v)])).toString();
 
-/** Base URL for plain links (CSV download). */
-export const API_BASE = import.meta.env.VITE_API_URL ?? "/api";
 
 /** Manager / HR / payroll endpoints. */
 export const workforceApi = {
   dashboard: () => api.get<DashboardData>("/dashboard"),
 
   outlets: () => api.get<{ outlets: Outlet[] }>("/outlets"),
+  createOutlet: (body: { name: string; code?: string; address?: string; state?: string }) => api.post<{ outlet: Outlet }>("/outlets", body),
+  deleteOutlet: (id: string) => api.delete<Ok>(`/outlets/${id}`),
   updateOutlet: (id: string, body: Partial<Pick<Outlet, "name" | "code" | "address" | "geofence" | "allowedIps">>) => api.patch<{ outlet: Outlet }>(`/outlets/${id}`, body),
 
   employees: () => api.get<{ employees: Employee[] }>("/employees"),

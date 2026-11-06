@@ -16,7 +16,7 @@ const app = await buildApp({
   },
 });
 
-await seedDemo();
+await seedDemo({ encryptionKey: app.config.ENCRYPTION_KEY, appUrl: app.config.APP_URL });
 await app.listen({ host: app.config.HOST, port: app.config.PORT });
 app.log.info(`In-memory MongoDB ready.\n${DEMO_SUMMARY}`);
 

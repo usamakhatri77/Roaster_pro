@@ -29,12 +29,14 @@ npm run dev            # watch mode
 | `npm run seed` | upsert demo data into `MONGODB_URI` |
 | `npm test` | integration tests (`node:test` + in-memory MongoDB) |
 
-**Demo accounts:** manager `manager@harbourandco.com.au` and payroll `payroll@harbourandco.com.au`,
-both `RosterPro2026!` (the MFA code is emailed: check the log or Mailpit) · employee company
+**Demo accounts:** manager `manager@…`, payroll `payroll@…`, HR `hr@…` and admin `owner@harbourandco.com.au`,
+all `RosterPro2026!` (the MFA code is emailed: check the log or Mailpit) · employee company
 `harbourco`, `EMP-1042` (Aisha — always has a shift running now), PIN `246810` (every demo
-employee uses that PIN). The seed builds last, this and next week's rosters, timesheets, open
-shifts, a pending swap/claim and geofence alerts around today. Re-running `npm run seed` resets
-the demo company's workforce data.
+employee uses that PIN). The seed builds eight weeks of rosters and timesheets plus next week,
+open shifts, a pending swap/claim, geofence alerts, three completed pay runs (through the real
+payroll service), pending leave, a new hire mid-onboarding and reviews. It needs
+`ENCRYPTION_KEY` (bank accounts and TFNs are encrypted). Re-running `npm run seed` resets the
+demo company's data.
 
 With `SMTP_HOST` empty, emails aren't sent; each one is written to the log with its text.
 

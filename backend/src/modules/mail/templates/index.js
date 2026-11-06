@@ -59,4 +59,32 @@ export const templates = {
       ].join(''),
     }),
   }),
+
+  staffInvite: ({ name, inviter, company, role, url, hours }) => ({
+    subject: `${inviter} invited you to ${company} on RosterPro`,
+    text: `Hi ${name},\n\n${inviter} added you to ${company} on RosterPro as ${role}. Choose a password to activate your account:\n${url}\n\nThis link expires in ${hours} hours.`,
+    html: layout({
+      preheader: `Join ${company} on RosterPro.`,
+      body: [
+        html.heading(`Join ${html.escape(company)}`),
+        html.p(`Hi ${html.escape(name)}, ${html.escape(inviter)} added you to ${html.escape(company)} on RosterPro as <strong>${html.escape(role)}</strong>.`),
+        html.button('Choose a password', url),
+        html.muted(`This link expires in ${hours} hours. After it expires, use “Forgot password” on the login page.`),
+      ].join(''),
+    }),
+  }),
+
+  payslip: ({ name, company, period, net, payDate, url }) => ({
+    subject: `Your payslip from ${company} — ${period}`,
+    text: `Hi ${name},\n\nYour payslip for ${period} is ready. Net pay ${net}, paid ${payDate}.\nView it in the RosterPro portal: ${url}`,
+    html: layout({
+      preheader: `Net pay ${net} for ${period}.`,
+      body: [
+        html.heading('Your payslip is ready'),
+        html.p(`Hi ${html.escape(name)}, your payslip from ${html.escape(company)} for ${html.escape(period)} is ready.`),
+        html.p(`<strong>Net pay ${html.escape(net)}</strong> · paid ${html.escape(payDate)}`),
+        html.button('View payslip', url),
+      ].join(''),
+    }),
+  }),
 };

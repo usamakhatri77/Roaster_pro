@@ -76,3 +76,31 @@ Typed, accessible table in the design's style; scrolls sideways below `minWidth`
   empty="No timesheets in this period."
 />
 ```
+
+## SearchField — `SearchField.tsx`
+
+White pill search box (team directory). `label` is the accessible name; `trailing` shows a count.
+
+```tsx
+<SearchField label="Search the team" value={q} onValueChange={setQ} trailing="8 of 12" />
+```
+
+## DetailList — `DetailList.tsx`
+
+Label / value rows with hairlines — profiles, STP summary, payslip lines.
+
+```tsx
+<DetailList items={[
+  { label: "Ordinary hours", detail: "60h @ $28.40", value: "$1,704.00" },
+  { label: "PAYG withholding", value: "-$362.00", tone: "danger" },
+  { label: "Net pay", value: "$1,874.78", tone: "success", strong: true },
+]} />
+```
+
+## Slider — `Slider.tsx`
+
+Labelled range input with a big readout (appraisal KPI scores). `value={null}` shows "—" until set.
+
+```tsx
+<Slider label="Service quality" hint="Weighting 35%" value={score} onValueChange={setScore} />
+```

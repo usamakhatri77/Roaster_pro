@@ -2,17 +2,21 @@ import { useEffect, useState } from "react";
 import { Button } from "~/components/ui";
 import { pageTitle } from "~/config/brand";
 import { useAuth } from "~/features/auth";
-import { AvailabilityForm, PortalCard, ProfileForm } from "~/features/portal";
+import { myAppraisalApi } from "~/features/appraisals/api";
+import { AvailabilityForm, MyReviewCard, PortalCard, ProfileForm } from "~/features/portal";
 import { EMPLOYMENT_LABELS, Loadable, portalApi, useWorkforce, type Profile } from "~/features/workforce";
 import { useQuery } from "~/hooks/useQuery";
 
 export const meta = () => [{ title: pageTitle("My details") }];
 
-/** Employment summary, personal details, availability & preferences, sign out. */
+/** Employment summary, the current performance review, availability & preferences, personal details, sign out. */
 export default function PortalMe() {
   const { signOut } = useAuth();
   const { outletName } = useWorkforce();
   const query = useQuery(() => portalApi.profile().then((r) => r.profile), []);
+  // The latest review still needing the employee (self-assessment, or acknowledging a signed one).
+  const reviews = useQuery(() => myAppraisalApi.list().then((r) => r.appraisals), []);
+  const review = reviews.data?.find((a) => a.status !== "acknowledged") ?? reviews.data?.[0];
   const [profile, setProfile] = useState<Profile>();
   useEffect(() => setProfile(query.data), [query.data]);
 
@@ -36,6 +40,7 @@ export default function PortalMe() {
                 ))}
               </dl>
             </PortalCard>
+            {review && <MyReviewCard appraisal={review} onChange={reviews.reload} />}
             <AvailabilityForm profile={profile} onSaved={setProfile} />
             <ProfileForm profile={profile} onSaved={setProfile} />
             <Button variant="secondary" fullWidth size="md" leftIcon="logout" onClick={() => void signOut()}>

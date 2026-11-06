@@ -1,31 +1,15 @@
 import { Navigate, Outlet } from "react-router";
-import { Button, StatusMessage } from "~/components/ui";
 import { homePathFor, useAuth } from "~/features/auth";
 import { AppShell, WorkforceProvider, can } from "~/features/workforce";
 
-/** Staff-only frame. Employees go to their portal; accounts without a workplace get an explanation. */
+/** Staff-only frame. Employees go to their portal; accounts without a workplace go to /setup. */
 export default function StaffLayout() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   if (!user) return null;
   if (!can(user, "viewWorkforce")) return <Navigate replace to={homePathFor(user)} />;
 
-  if (!user.company) {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-[520px] flex-col justify-center px-4 py-16">
-        <StatusMessage
-          icon="domain_disabled"
-          tone="warning"
-          title="No workplace yet"
-          description="Your account isn't linked to a workplace, so there's no roster or timesheets to show. Ask your RosterPro admin to add you to your company."
-          actions={
-            <Button variant="secondary" leftIcon="logout" onClick={() => void signOut()}>
-              Sign out
-            </Button>
-          }
-        />
-      </main>
-    );
-  }
+  // A business manager who signed up has no workplace until they set one up.
+  if (!user.company) return <Navigate replace to="/setup" />;
 
   return (
     <WorkforceProvider>

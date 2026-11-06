@@ -213,6 +213,8 @@ export interface DashboardData {
   coverage: Array<{ outlet: { id: string; name: string; code: string }; rosteredHours: number; openHours: number }>;
   attendance: AttendanceRow[];
   pendingRequests: number;
+  /** Daily wage cost across the current pay period (actual to yesterday, planned from today). */
+  wageCost: { from: string; to: string; days: Array<{ date: string; cost: number; planned: boolean }>; total: number; budget: number };
 }
 
 export interface AppNotification {

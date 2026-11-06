@@ -71,6 +71,31 @@ const userSchema = new mongoose.Schema(
       notes: { type: String, maxlength: 500 },
     },
     emergencyContact: { name: String, phone: String, relationship: String },
+
+    // --- HR & payroll profile (Modules 05–13) ---
+    /** First day of employment, 'YYYY-MM-DD'. */
+    startDate: String,
+    /** Scale 2 (true) or scale 1 PAYG withholding. Only meaningful with a TFN on file. */
+    taxFreeThreshold: { type: Boolean, default: true },
+    /** Where wages go. The account number is AES-encrypted; `last4` is kept for display. */
+    bankAccount: {
+      accountName: String,
+      bsb: String,
+      accountNumberEncrypted: { type: String, select: false },
+      last4: String,
+    },
+    superFund: { name: String, usi: String, memberNumber: String },
+    workRights: {
+      status: { type: String, enum: ['pending', 'verified'], default: 'pending' },
+      note: String,
+      verifiedAt: Date,
+    },
+    /** Accrued, untaken leave in hours. Pay runs add to these; approved leave subtracts. */
+    leaveBalances: {
+      annual: { type: Number, default: 0 },
+      personal: { type: Number, default: 0 },
+      longService: { type: Number, default: 0 },
+    },
   },
   {
     timestamps: true,
@@ -78,7 +103,7 @@ const userSchema = new mongoose.Schema(
       virtuals: true,
       transform: (_doc, ret) => {
         ret.id = String(ret._id);
-        for (const key of ['_id', '__v', 'passwordHash', 'pinHash', 'tfnEncrypted', 'tokenVersion', 'failedLoginAttempts', 'lockUntil']) {
+        for (const key of ['_id', '__v', 'passwordHash', 'pinHash', 'tfnEncrypted', 'tokenVersion', 'failedLoginAttempts', 'lockUntil', 'bankAccount', 'superFund', 'leaveBalances', 'taxFreeThreshold', 'workRights']) {
           delete ret[key];
         }
         return ret;

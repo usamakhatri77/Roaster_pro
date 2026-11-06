@@ -1,9 +1,9 @@
 import { Link } from "react-router";
-import { Avatar, Badge, Icon, Meter, StatCard, WidgetCard, type Tone } from "~/components/ui";
+import { Avatar, Badge, Icon, LineChart, Meter, StatCard, WidgetCard, type Tone } from "~/components/ui";
 import { pageTitle } from "~/config/brand";
 import { Loadable, PageHeader, useWorkforce, workforceApi, type DashboardData } from "~/features/workforce";
 import { useQuery } from "~/hooks/useQuery";
-import { formatLongDate, formatRange } from "~/lib/dates";
+import { formatLongDate, formatRange, formatShortDate } from "~/lib/dates";
 import { hours, money0, plural, signedHours } from "~/lib/format";
 
 export const meta = () => [{ title: pageTitle("Dashboard") }];
@@ -50,26 +50,7 @@ export default function Dashboard() {
               </div>
 
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
-                <WidgetCard title="Needs your action" subtitle={actions.length ? plural(actions.length, "item") + " waiting" : "All clear"}>
-                  <ul className="flex flex-col gap-2.5">
-                    {actions.map((a) => (
-                      <li key={a.title} className="flex items-center gap-3 rounded-md bg-gray-100 px-3.5 py-3">
-                        <span className={`inline-flex size-[38px] shrink-0 items-center justify-center rounded-md ${ACTION_TONES[a.tone]}`}>
-                          <Icon name={a.icon} size={20} filled />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="type-label font-bold text-heading">{a.title}</div>
-                          <div className="truncate type-caption text-muted">{a.meta}</div>
-                        </div>
-                        <Link to={a.to} className="type-label font-bold text-brand-500 no-underline hover:text-brand-600">
-                          {a.cta}
-                        </Link>
-                      </li>
-                    ))}
-                    {!actions.length && <li className="type-body text-muted">Nothing needs your attention right now.</li>}
-                  </ul>
-                </WidgetCard>
-
+                <WageCostCard wage={d.wageCost} today={d.today} />
                 <WidgetCard title="Coverage by outlet" subtitle="Rostered vs open hours this week">
                   <ul className="flex flex-col gap-4">
                     {d.coverage.map((c) => (
@@ -96,6 +77,25 @@ export default function Dashboard() {
               </div>
 
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
+                <WidgetCard title="Needs your action" subtitle={actions.length ? plural(actions.length, "item") + " waiting" : "All clear"}>
+                  <ul className="flex flex-col gap-2.5">
+                    {actions.map((a) => (
+                      <li key={a.title} className="flex items-center gap-3 rounded-md bg-gray-100 px-3.5 py-3">
+                        <span className={`inline-flex size-[38px] shrink-0 items-center justify-center rounded-md ${ACTION_TONES[a.tone]}`}>
+                          <Icon name={a.icon} size={20} filled />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="type-label font-bold text-heading">{a.title}</div>
+                          <div className="truncate type-caption text-muted">{a.meta}</div>
+                        </div>
+                        <Link to={a.to} className="type-label font-bold text-brand-500 no-underline hover:text-brand-600">
+                          {a.cta}
+                        </Link>
+                      </li>
+                    ))}
+                    {!actions.length && <li className="type-body text-muted">Nothing needs your attention right now.</li>}
+                  </ul>
+                </WidgetCard>
                 <WidgetCard title="On shift now" subtitle={`${formatLongDate(d.today)} · ${new Intl.DateTimeFormat("en-AU", { timeZone, hour: "2-digit", minute: "2-digit" }).format(new Date())}`}>
                   <ul className="flex flex-col gap-3">
                     {d.attendance.map((p) => (
@@ -113,7 +113,9 @@ export default function Dashboard() {
                     {!d.attendance.length && <li className="type-body text-muted">Nobody is rostered today.</li>}
                   </ul>
                 </WidgetCard>
+              </div>
 
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
                 <WidgetCard title="Hours this week" subtitle="Worked, from approved and pending timesheets">
                   <dl className="grid grid-cols-2 gap-3">
                     {[
@@ -135,5 +137,35 @@ export default function Dashboard() {
         }}
       </Loadable>
     </>
+  );
+}
+
+/** Cumulative wage cost across the pay period (actual, then planned from the roster) against the budget. */
+function WageCostCard({ wage, today }: { wage: DashboardData["wageCost"]; today: string }) {
+  let running = 0;
+  const cumulative = wage.days.map((d) => (running += d.cost));
+  const firstPlanned = wage.days.findIndex((d) => d.planned);
+  const todayIndex = wage.days.findIndex((d) => d.date === today);
+  const mid = wage.days[Math.floor(wage.days.length / 2)]?.date;
+  const over = wage.budget > 0 && wage.total > wage.budget;
+  return (
+    <WidgetCard
+      title="Wage cost vs budget"
+      subtitle={`Pay period ${formatRange(wage.from, wage.to)} · ${money0(wage.total)}${wage.budget ? ` of ${money0(wage.budget)} budget` : " forecast"}`}
+      action={wage.budget > 0 ? <Badge tone={over ? "danger" : "success"}>{over ? "Over budget" : "On budget"}</Badge> : <Link to="/settings" className="type-caption font-bold text-brand-500 no-underline">Set a budget</Link>}
+    >
+      <LineChart
+        label="Cumulative wage cost this pay period"
+        data={cumulative}
+        target={wage.budget || undefined}
+        targetLabel={wage.budget ? "Budget" : undefined}
+        marker={todayIndex >= 0 ? todayIndex : undefined}
+        dashedFrom={firstPlanned > 0 ? firstPlanned - 1 : undefined}
+        labels={[formatShortDate(wage.from), mid ? formatShortDate(mid) : "", formatShortDate(wage.to)]}
+        height={200}
+        format={money0}
+      />
+      <p className="mt-2 type-caption text-muted">Solid: actual from timesheets · dotted: planned from the published roster.</p>
+    </WidgetCard>
   );
 }

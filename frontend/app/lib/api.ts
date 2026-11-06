@@ -18,12 +18,13 @@ export class ApiError extends Error {
   }
 }
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? "/api";
+/** API root. Also used for plain download links (CSV, PDF, ABA) that rely on the session cookie. */
+export const API_BASE = import.meta.env.VITE_API_URL ?? "/api";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       method,
       credentials: "include",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },

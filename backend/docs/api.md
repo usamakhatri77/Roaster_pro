@@ -211,3 +211,77 @@ TimeEntry = { "id", "employee": { "id", "name", "employeeId" }, "outlet": { "id"
 
 ## Notifications — `/api/notifications` 🔒 any logged-in user
 `GET /` → `{ notifications: [{ id, title, body, link, read, createdAt }], unread }` · `POST /read` `{ ids? }` (all when omitted). Kept 90 days.
+
+---
+
+# Payroll, HR and workplace (Modules 05–13)
+
+Access groups are in `src/config/access.policy.js`. 🔒 = needs a session; the group follows.
+
+## Workplace — `/api/companies`
+
+| Endpoint | Access | Notes |
+| --- | --- | --- |
+| `GET /slug-available?slug=` | 🔒 any | `{ available }` — for the setup form |
+| `POST /` | 🔒 staff **without** a workplace | `{ name, slug, timeZone?, abn?, outlet: { name, address?, state? } }` → `201 { user, company }`. Creates the workplace + first outlet; the caller becomes `admin`. `409 SLUG_TAKEN` (field `slug`), `409 ALREADY_SET_UP` |
+| `GET /current` · `PATCH /current` | manageCompany | name, meta, timeZone, abn, `weeklyWageBudget`, `payroll: { periodStart, bank: { accountName, bsb, accountNumber, bankCode, apcaId } }` |
+| `GET /staff` · `POST /staff` · `PATCH /staff/:id` | manageCompany | Invite `{ firstName, lastName, email, role }` (emails a choose-password link, 72 h). Patch `{ role?, isActive? }`; `400 LAST_ADMIN` |
+
+`POST /api/outlets` (`{ name, code?, address?, state? }`) and `DELETE /api/outlets/:id` (`400 LAST_OUTLET`) — manageOutlets.
+
+## Team — `/api/employees`
+
+| Endpoint | Access | Notes |
+| --- | --- | --- |
+| `GET /team?inactive=true` | viewTeam | HR profiles. `payDetails` is null unless managePayDetails, and always masked (`bankAccount.last4`, `tfnLast3`) |
+| `GET /:id/profile` | viewTeam | one profile |
+| `POST /` | manageTeam | `{ firstName, lastName, outlet, position, employmentType, baseRate, email?, phone?, address?, dateOfBirth?, startDate?, emergencyContact?, workRights? }` → `201 { employee, login: { company, employeeId, pin } }` — the PIN is shown once |
+| `PATCH /:id/details` | manageTeam | any of the above |
+| `PUT /:id/pay-details` | managePayDetails | `{ bankAccount?: { accountName, bsb, accountNumber }, superFund?: { name, usi?, memberNumber? }, tfn?, taxFreeThreshold? }` — account number and TFN are AES-encrypted |
+| `POST /:id/reset-pin` | manageTeam | `{ login }`, unlocks the account and signs out old sessions |
+| `POST /:id/active` | manageTeam | `{ isActive }` |
+
+## Leave — `/api/leave` (manageLeave)
+
+`GET /?status=pending|approved|declined|cancelled|all` — each request has `balanceAfter` and an
+`insight { tone, text }`. `GET /summary` — `{ pending, onLeaveThisWeek, lowBalances, liability, holidays }`.
+`POST /:id/decide { approve, note? }` → `{ request, openedShifts }`; `409 INSUFFICIENT_BALANCE`.
+
+## Payroll — `/api/payroll` (runPayroll)
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /overview?from=` | `{ today, period, run, hours: { …, unapproved, unapprovedPeople }, periods }` |
+| `GET /runs` | recent runs (no items) |
+| `POST /runs { from }` | calculate (or recalculate) the draft. `409 HOURS_NOT_APPROVED`, `409 PAY_RUN_LOCKED`, `400 NOTHING_TO_PAY` |
+| `DELETE /runs/:id` | discard a draft |
+| `POST /runs/:id/approve` | lock: timesheets → processed, leave accrues, bonuses paid |
+| `POST /runs/:id/aba` · `GET /runs/:id/aba` | generate · download the ABA file. `400 ABA_NOT_READY` lists what's missing |
+| `POST /runs/:id/stp` | lodge (simulated by default) → `completed`, payslips published + emailed. `409 ABA_NOT_GENERATED` |
+| `GET /payslips/:id` · `GET /payslips/:id/pdf` · `POST /payslips/:id/send` | payslip (item id), PDF, resend |
+
+## Onboarding — `/api/onboarding` (manageTeam)
+
+`GET /` · `GET /:id` · `POST /` (same body as `POST /api/employees`; → `{ onboarding, login }`) ·
+`POST /start { employee }` · `PATCH /:id/tasks/:key { done }` (`400 AUTO_TASK` for tasks that tick
+themselves) · `DELETE /:id`.
+
+## Appraisals — `/api/appraisals` (manageAppraisals)
+
+`GET /policy` (KPIs, bands) · `GET /` · `GET /:id` (with `history`) · `POST /{ employee, cycle }` ·
+`PATCH /:id/scores { scores?, reviewerComment? }` · `POST /:id/sign` (`400 REVIEW_INCOMPLETE`) ·
+`PUT /:id/pip { active, notes?, weeks? }` · `DELETE /:id`. Signed reviews are read-only (`409 REVIEW_SIGNED`).
+
+## Reports — `/api/reports` (viewReports)
+
+`GET /workforce-cost` (8 weeks: series, by outlet, period-over-period) · `GET /workforce-cost.csv` · `GET /workforce-cost.pdf`.
+
+## Employee portal additions — `/api/me` (selfService)
+
+`GET /leave` · `POST /leave { type, from, to, note? }` · `DELETE /leave/:id` (pending only) ·
+`GET /payslips` · `GET /payslips/:id` · `GET /payslips/:id/pdf` (completed runs, own only) ·
+`GET /pay-details` · `PUT /pay-details` (same body as HR) ·
+`GET /appraisals` (reviewer scores hidden until signed) · `POST /appraisals/:id/self { scores, comment? }` ·
+`POST /appraisals/:id/acknowledge`.
+
+`GET /api/dashboard` now also returns `wageCost: { from, to, days[{ date, cost, planned }], total, budget }`.

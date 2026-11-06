@@ -15,7 +15,9 @@ the frontend displays what the API decides.
 | `/portal` | employees | Clock in/out (+ breaks), this week's hours, next shifts |
 | `/portal/roster` | employees | Published shifts, swap / give away, open-shift marketplace, my requests |
 | `/portal/timesheet` | employees | Hours per day with approval status |
-| `/portal/me` | employees | Availability & preferences, personal details, sign out |
+| `/portal/leave` | employees | Leave balances, apply for leave, my requests (see [payroll-hr.md](payroll-hr.md)) |
+| `/portal/pay` | employees | Payslips (+ PDF), bank / super / tax details |
+| `/portal/me` | employees (avatar in the portal header) | Current performance review, availability & preferences, personal details, sign out |
 
 After login, `homePathFor()` sends employees to `/portal` and everyone else to `/dashboard`.
 `routes/staff-layout.tsx` and `routes/portal/layout.tsx` redirect people who land in the wrong one.
@@ -90,7 +92,9 @@ lib/format.ts         hours, money, distance, plural
   `WorkforceProvider`; screens use `matchesOutlet(id)`.
 - **Labels and tones** for statuses live in `features/workforce/labels.ts` — never inline them.
 
-## Not built yet (depends on other modules)
+## Related
 
-Payslips, leave, appraisals and bank details in the portal (Modules 05, 06, 09, 11, 12); web
-push notifications (in-app only for now); employee MFA (employees log in with company + ID + PIN).
+Approved leave blocks roster slots: the employee's shifts in the range become open shifts and the
+roster rules raise an `ON_LEAVE` error if someone puts them back. Payroll, HR and workplace setup
+are in [payroll-hr.md](payroll-hr.md). Still not built: web push notifications (in-app only) and
+employee MFA (employees log in with company + ID + PIN).

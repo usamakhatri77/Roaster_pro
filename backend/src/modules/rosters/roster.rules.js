@@ -109,6 +109,9 @@ export function checkRoster({ shifts, employees, from, days, outletLabel = () =>
 
     for (const s of sorted.filter(inRange)) {
       const { minutes } = shiftSpan(s);
+      if (emp.leaveDates?.includes(s.date)) {
+        add('error', 'ON_LEAVE', employeeId, [s], `On approved leave ${formatDay(s.date)}.`);
+      }
       const age = ageOn(emp.dob, s.date);
       if (age !== null && age < R.minorAge) {
         const endsAt = toMinutes(s.start) + minutes;

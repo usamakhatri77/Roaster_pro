@@ -15,9 +15,13 @@ const dobOf = (user) => (user.dateOfBirth ? user.dateOfBirth.toISOString().slice
 export const listEmployeeDocs = (company) =>
   User.find({ company, role: 'employee', isActive: true }).sort({ firstName: 1, lastName: 1 });
 
-/** Plain shape the roster rules and auto-scheduler work on (see roster.rules.js). */
-export function toRuleEmployee(user) {
+/**
+ * Plain shape the roster rules and auto-scheduler work on (see roster.rules.js).
+ * `leaveDates` are days of approved leave (see leave.service.js → approvedLeaveDates).
+ */
+export function toRuleEmployee(user, leaveDates = []) {
   return {
+    leaveDates: [...leaveDates],
     id: idOf(user),
     name: `${user.firstName} ${user.lastName}`,
     position: user.position ?? '',

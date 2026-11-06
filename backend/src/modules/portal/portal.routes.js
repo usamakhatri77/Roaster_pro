@@ -6,7 +6,14 @@ import { findEmployee, listEmployeeDocs } from '../employees/employee.service.js
 import { createRosterService } from '../rosters/roster.service.js';
 import { createRequestSchema } from '../rosters/roster.schemas.js';
 import { createTimesheetService } from '../timesheets/timesheet.service.js';
-import { SHIFT_TIMES } from '../users/user.model.js';
+import { SHIFT_TIMES, User } from '../users/user.model.js';
+import { createAppraisalService } from '../appraisals/appraisal.service.js';
+import { scoresSchema } from '../appraisals/appraisal.routes.js';
+import { payDetailsBody } from '../employees/employee.routes.js';
+import { createTeamService } from '../employees/team.service.js';
+import { LEAVE_TYPES } from '../leave/leave-request.model.js';
+import { createLeaveService } from '../leave/leave.service.js';
+import { createPayrollService } from '../payroll/payroll.service.js';
 
 const range = query({ from: isoDate, to: isoDate }, ['from', 'to']);
 const position = {
@@ -70,10 +77,19 @@ const presentProfile = (u) => ({
   preferences: { outlets: (u.preferences?.outlets ?? []).map(String), times: u.preferences?.times ?? [], notes: u.preferences?.notes ?? '' },
 });
 
-/** Mounted at /api/me. The employee self-service portal: roster, requests, clocking, timesheets, profile. */
+const leaveSchema = body({ type: { type: 'string', enum: LEAVE_TYPES }, from: isoDate, to: isoDate, note: optionalStr(300) }, ['type', 'from', 'to']);
+
+/**
+ * Mounted at /api/me. The employee self-service portal: roster, requests, clocking, timesheets,
+ * leave, payslips, pay details, reviews and profile.
+ */
 export default async function portalRoutes(app) {
   const roster = createRosterService();
   const timesheets = createTimesheetService();
+  const leave = createLeaveService();
+  const payroll = createPayrollService(app);
+  const team = createTeamService(app);
+  const appraisals = createAppraisalService();
   const me = app.access(ACCESS.selfService);
 
   // --- Roster ---
@@ -132,4 +148,39 @@ export default async function portalRoutes(app) {
     await user.save();
     return { profile: presentProfile(user) };
   });
+
+  // --- Leave ---
+  app.get('/leave', me, async (req) => leave.mine(req.user));
+  app.post('/leave', { ...me, schema: leaveSchema }, async (req, reply) => {
+    reply.code(201);
+    return { request: await leave.request(req.user, req.body) };
+  });
+  app.delete('/leave/:id', { ...me, schema: idParams }, async (req) => {
+    await leave.cancel(req.user, req.params.id);
+    return { ok: true };
+  });
+
+  // --- Payslips ---
+  app.get('/payslips', me, async (req) => ({ payslips: await payroll.myPayslips(req.user) }));
+  app.get('/payslips/:id', { ...me, schema: idParams }, async (req) => ({ payslip: await payroll.myPayslip(req.user, req.params.id) }));
+  app.get('/payslips/:id/pdf', { ...me, schema: idParams }, async (req, reply) => {
+    const { fileName, buffer } = await payroll.payslipPdf(req.user, req.params.id, { employee: req.user._id });
+    return reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `attachment; filename="${fileName}"`).send(buffer);
+  });
+
+  // --- Bank, super and tax (masked when read; full numbers never leave the API) ---
+  app.get('/pay-details', me, async (req) => ({ payDetails: await team.ownPayDetails(req.user._id) }));
+  app.put('/pay-details', { ...me, schema: { body: payDetailsBody } }, async (req) => {
+    const user = await User.findById(req.user._id);
+    team.applyPayDetails(user, req.body);
+    await user.save();
+    return { payDetails: await team.ownPayDetails(req.user._id) };
+  });
+
+  // --- Performance reviews ---
+  app.get('/appraisals', me, async (req) => ({ appraisals: await appraisals.mine(req.user) }));
+  app.post('/appraisals/:id/self', { ...me, schema: { ...idParams, ...body({ scores: scoresSchema, comment: optionalStr(1000) }, ['scores']) } }, async (req) => ({
+    appraisal: await appraisals.selfAssess(req.user, req.params.id, req.body),
+  }));
+  app.post('/appraisals/:id/acknowledge', { ...me, schema: idParams }, async (req) => ({ appraisal: await appraisals.acknowledge(req.user, req.params.id) }));
 }

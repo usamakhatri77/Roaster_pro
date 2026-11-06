@@ -15,6 +15,12 @@ import outletRoutes from './modules/outlets/outlet.routes.js';
 import portalRoutes from './modules/portal/portal.routes.js';
 import rosterRoutes from './modules/rosters/roster.routes.js';
 import timesheetRoutes from './modules/timesheets/timesheet.routes.js';
+import companyRoutes from './modules/companies/company.routes.js';
+import leaveRoutes from './modules/leave/leave.routes.js';
+import payrollRoutes from './modules/payroll/payroll.routes.js';
+import onboardingRoutes from './modules/onboarding/onboarding.routes.js';
+import appraisalRoutes from './modules/appraisals/appraisal.routes.js';
+import reportRoutes from './modules/reports/report.routes.js';
 
 /**
  * Builds the app without listening, so tests can use `app.inject()`.
@@ -64,6 +70,7 @@ export async function buildApp({ env = {}, mailTransport, logger } = {}) {
 
   app.get('/api/health', async () => ({ ok: true }));
   await app.register(authRoutes, { prefix: '/api/auth' });
+  await app.register(companyRoutes, { prefix: '/api/companies' });
   // Workforce management (Modules 01–04) — see docs/api.md.
   await app.register(outletRoutes, { prefix: '/api/outlets' });
   await app.register(employeeRoutes, { prefix: '/api/employees' });
@@ -72,6 +79,12 @@ export async function buildApp({ env = {}, mailTransport, logger } = {}) {
   await app.register(dashboardRoutes, { prefix: '/api/dashboard' });
   await app.register(portalRoutes, { prefix: '/api/me' });
   await app.register(notificationRoutes, { prefix: '/api/notifications' });
+  // Payroll (Modules 05–10) and HR (Modules 11–13).
+  await app.register(leaveRoutes, { prefix: '/api/leave' });
+  await app.register(payrollRoutes, { prefix: '/api/payroll' });
+  await app.register(reportRoutes, { prefix: '/api/reports' });
+  await app.register(onboardingRoutes, { prefix: '/api/onboarding' });
+  await app.register(appraisalRoutes, { prefix: '/api/appraisals' });
   // Register new feature modules here.
 
   return app;

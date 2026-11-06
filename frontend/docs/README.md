@@ -9,10 +9,12 @@
 | [components/controls.md](components/controls.md) | Checkbox, SegmentedControl, Stepper |
 | [components/password-strength.md](components/password-strength.md) | the password meter |
 | [components/feedback.md](components/feedback.md) | Alert, StatusMessage, IconTile |
-| [components/data-display.md](components/data-display.md) | Avatar, Badge, StatCard, WidgetCard, Meter, Sparkline, DataTable |
+| [components/data-display.md](components/data-display.md) | Avatar, Badge, StatCard, WidgetCard, Meter, Sparkline, DataTable, SearchField, DetailList, Slider |
+| [components/charts.md](components/charts.md) | BarChart, LineChart, ProgressGauge |
 | [components/overlays.md](components/overlays.md) | SelectField, Dialog, Toast |
 | [components/navigation.md](components/navigation.md) | Sidebar |
 | [workforce.md](workforce.md) | roster builder, timesheets, geofencing, employee portal — screens, flows, code map |
+| [payroll-hr.md](payroll-hr.md) | workplace setup, team, leave, pay run, payslips, onboarding, appraisals, reports, settings |
 | [forms.md](forms.md) | `useForm` + validation rules — how every form is built |
 | [auth-flow.md](auth-flow.md) | sessions, guards, MFA, sign-up, recovery |
 | [extending.md](extending.md) | step-by-step recipes |

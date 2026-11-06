@@ -1,5 +1,11 @@
 import { useState, type ReactNode } from "react";
 import {
+  BarChart,
+  DetailList,
+  LineChart,
+  ProgressGauge,
+  SearchField,
+  Slider,
   Alert,
   Avatar,
   Badge,
@@ -41,6 +47,8 @@ export default function UiKit() {
   const [step, setStep] = useState(1);
   const [outlet, setOutlet] = useState("cbd");
   const [dialog, setDialog] = useState(false);
+  const [search, setSearch] = useState("");
+  const [rating, setRating] = useState<number>(4);
   const toast = useToast();
 
   return (
@@ -244,6 +252,36 @@ export default function UiKit() {
               ]}
             />
           </WidgetCard>
+        </Section>
+
+        <Section title="BarChart · LineChart · ProgressGauge" doc="components/charts.md">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
+            <WidgetCard title="Wage cost" subtitle="Per week">
+              <BarChart label="Wage cost per week" data={[24.8, 26.1, 25.3, 27.9, 26.5, 28.2]} labels={["W33", "W34", "W35", "W36", "W37", "W38"]} highlight={5} height={140} target={27} targetLabel="Budget" />
+            </WidgetCard>
+            <WidgetCard title="Cumulative cost" subtitle="Actual, then planned">
+              <LineChart label="Cumulative cost" data={[2, 4.5, 7, 9.8, 12, 14.4, 17]} marker={4} dashedFrom={4} target={16} targetLabel="Budget" height={140} labels={["Mon", "Thu", "Sun"]} />
+            </WidgetCard>
+            <WidgetCard title="Onboarding">
+              <div className="flex justify-center">
+                <ProgressGauge value={63} caption="5 of 8 tasks complete" />
+              </div>
+            </WidgetCard>
+          </div>
+        </Section>
+
+        <Section title="SearchField · DetailList · Slider" doc="components/data-display.md">
+          <SearchField label="Search the team" placeholder="Search by name" value={search} onValueChange={setSearch} trailing="8 of 8" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <DetailList
+              items={[
+                { label: "Ordinary hours", detail: "60.0h @ $28.40", value: "$1,704.00" },
+                { label: "PAYG withholding", value: "-$362.00", tone: "danger" },
+                { label: "Net pay", value: "$1,874.78", tone: "success", strong: true },
+              ]}
+            />
+            <Slider label="Service quality" hint="Weighting 35% · self-rated 4/5" value={rating} onValueChange={setRating} />
+          </div>
         </Section>
 
         <Section title="DataTable" doc="components/data-display.md">
