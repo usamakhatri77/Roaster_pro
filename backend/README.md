@@ -27,6 +27,7 @@ npm run dev            # watch mode
 | `npm run dev:memory` | API + throwaway in-memory MongoDB + demo data |
 | `npm start` | production start |
 | `npm run seed` | upsert demo data into `MONGODB_URI` |
+| `npm run demo:account -- <admin email>` | turn that admin's company into a Domain A demo (5 Brisbane outlets, 36 staff, rosters with conflicts, timesheets, geofence alerts, leave, pay runs). **Wipes** the company's workforce data; re-run just before a demo so the demo employee has a shift running now |
 | `npm test` | integration tests (`node:test` + in-memory MongoDB) |
 
 **Demo accounts:** manager `manager@…`, payroll `payroll@…`, HR `hr@…` and admin `owner@harbourandco.com.au`,

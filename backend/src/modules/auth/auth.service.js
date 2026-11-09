@@ -157,7 +157,8 @@ export function createAuthService(app) {
         assertNotLocked(user);
         throw wrong();
       }
-      return { user, remember };
+      // A second factor for employees who turned MFA on (codes go to their email).
+      return requiresMfa(user) && user.email ? startMfaChallenge(user, remember) : { user, remember };
     },
 
     async findCompany(slug) {

@@ -22,7 +22,7 @@ export const WORKFORCE_POLICY = {
     /** Less rest than this between shifts on different days is a warning. */
     minRestHours: 10,
     /** View lengths the roster builder may request. */
-    viewDays: [7, 14],
+    viewDays: [7, 14, 28],
   },
 
   /**

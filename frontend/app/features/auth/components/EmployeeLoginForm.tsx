@@ -4,7 +4,7 @@ import { storage } from "~/lib/storage";
 import { createValidator, matches, required } from "~/lib/validation";
 import { authApi } from "../api";
 import { AUTH_PATHS } from "../paths";
-import type { User } from "../types";
+import type { MfaChallenge, User } from "../types";
 import { useCompanyLookup } from "../useCompanyLookup";
 import { DemoHint } from "./DemoHint";
 import { FormError } from "./FormError";
@@ -20,16 +20,17 @@ const validate = createValidator<Values>({
 });
 
 /** Employee login: company identifier + employee ID + 6-digit PIN. */
-export function EmployeeLoginForm({ onSuccess }: { onSuccess: (user: User) => void }) {
+export function EmployeeLoginForm({ onSuccess, onMfaRequired }: { onSuccess: (user: User) => void; onMfaRequired: (challenge: MfaChallenge) => void }) {
   const saved = storage.get(REMEMBER_KEY, { company: "", employeeId: "" });
   const form = useForm<Values>({ ...saved, pin: "", rememberDevice: true }, validate);
   const company = useCompanyLookup(form.values.company);
 
   const submit = form.handleSubmit(async ({ company, employeeId, pin, rememberDevice }) => {
-    const { user } = await authApi.employeeLogin({ company, employeeId, pin });
+    const result = await authApi.employeeLogin({ company, employeeId, pin });
     if (rememberDevice) storage.set(REMEMBER_KEY, { company, employeeId });
     else storage.remove(REMEMBER_KEY);
-    onSuccess(user);
+    if ("mfaRequired" in result) onMfaRequired(result);
+    else onSuccess(result.user);
   });
 
   return (

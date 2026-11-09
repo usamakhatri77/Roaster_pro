@@ -64,7 +64,7 @@ AU format, stored normalised.
 → `{ "company": { "id", "name", "slug", "meta" } }`
 
 ### `POST /employee/login` · 10/min
-`{ "company": "harbourco", "employeeId": "EMP-1042", "pin": "246810", "remember": false }` → `{ "user": User }` and the cookie is set.
+`{ "company": "harbourco", "employeeId": "EMP-1042", "pin": "246810", "remember": false }` → `{ "user": User }` and the cookie is set. Employees with `mfaEnabled` and an email get the same MFA challenge as staff login instead (finish with `/mfa/verify`).
 
 ### `POST /password/forgot` · 5/min
 `{ "email": "…" }` → always `{ "ok": true }`. Sends `resetPassword` (link valid 60 min).

@@ -14,7 +14,7 @@ export const authApi = {
 
   findCompany: (slug: string) => api.get<{ company: Company }>(`/auth/companies/${encodeURIComponent(slug)}`),
   employeeLogin: (body: { company: string; employeeId: string; pin: string; remember?: boolean }) =>
-    api.post<{ user: User }>("/auth/employee/login", body),
+    api.post<SignInResult>("/auth/employee/login", body),
 
   register: (body: RegisterInput) => api.post<{ email: string; resendAfter: number }>("/auth/register", body),
   verifyEmail: (token: string) => api.post<Ok>("/auth/email/verify", { token }),

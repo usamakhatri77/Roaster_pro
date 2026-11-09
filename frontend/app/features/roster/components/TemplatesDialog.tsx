@@ -59,7 +59,7 @@ export function TemplatesDialog({ open, from, days, onClose, onApplied }: Templa
                     <div className="min-w-0 flex-1">
                       <div className="type-label font-bold text-heading">{t.name}</div>
                       <div className="type-caption text-muted">
-                        {plural(t.shiftCount, "shift")} · {t.days === 14 ? "fortnight" : "week"}
+                        {plural(t.shiftCount, "shift")} · {t.days === 28 ? "4 weeks" : t.days === 14 ? "fortnight" : "week"}
                       </div>
                     </div>
                     <Button size="sm" variant="secondary" loading={apply.pending} onClick={() => void apply.run(t.id)}>

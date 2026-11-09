@@ -36,7 +36,7 @@ After login, `homePathFor()` sends employees to `/portal` and everyone else to `
   cell to add.
 - **Auto-schedule** fills open shifts with people who pass every rule, are available and have
   the skill — preferring the home outlet, stated preferences and people with fewer hours.
-- **Templates** save the current week/fortnight and add it to any other period as drafts.
+- **Templates** save the current week/fortnight/month (4 weeks) and add it to any other period as drafts.
 - **Requests** from the portal (swap, give away, pick up) appear on the roster page; approving
   applies the change to the draft *and* the published copy, after a rules check.
 - Click a person's name to edit their rostering settings (home outlet, skills, min/max hours, rate).

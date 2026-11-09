@@ -5,8 +5,9 @@ import mongoose from 'mongoose';
 export default fp(
   async function mongo(app) {
     await mongoose.connect(app.config.MONGODB_URI);
-    // Build the indexes declared on the schemas (unique email, token TTL, …).
-    await mongoose.syncIndexes();
+    // Build the indexes declared on the schemas (unique email, token TTL, …) — in parallel, as
+    // one model at a time takes ~10 s against a remote cluster.
+    await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
     app.log.info('MongoDB connected');
 
     app.decorate('mongoose', mongoose);

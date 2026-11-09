@@ -35,6 +35,8 @@ export async function buildApp({ env = {}, mailTransport, logger } = {}) {
     logger: logger ?? { level: env.LOG_LEVEL ?? process.env.LOG_LEVEL ?? 'info' },
     ajv: { plugins: [[ajvKeywords, ['transform']]] },
     trustProxy: String(env.TRUST_PROXY ?? process.env.TRUST_PROXY) === 'true',
+    // Connecting to a remote cluster and syncing indexes can take longer than the 10 s default.
+    pluginTimeout: 30_000,
   });
 
   await app.register(fastifyEnv, { schema: envSchema, data: { ...process.env, ...env } });

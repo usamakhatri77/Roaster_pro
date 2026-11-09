@@ -67,7 +67,7 @@ export default function Login() {
           {mode === "staff" ? (
             <StaffLoginForm defaultEmail={params.get("email") ?? ""} onSuccess={signIn} onMfaRequired={setChallenge} />
           ) : (
-            <EmployeeLoginForm onSuccess={signIn} />
+            <EmployeeLoginForm onSuccess={signIn} onMfaRequired={setChallenge} />
           )}
         </>
       )}

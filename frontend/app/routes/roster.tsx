@@ -22,6 +22,8 @@ function statusBadge(r: RosterResponse) {
   );
 }
 
+const PERIOD_NAMES: Record<number, string> = { 7: "Week", 14: "Fortnight", 28: "Month" };
+
 export default function RosterPage() {
   const { user } = useAuth();
   const toast = useToast();
@@ -84,7 +86,7 @@ export default function RosterPage() {
           return (
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-card bg-card px-5 py-4 shadow-card">
-                <PeriodNavigator from={from} days={days} onChange={setPeriod} lengths={[7, 14]} />
+                <PeriodNavigator from={from} days={days} onChange={setPeriod} lengths={[7, 14, 28]} />
                 <div className="flex flex-wrap items-center gap-2.5">
                   {statusBadge(r)}
                   {editable && (
@@ -122,7 +124,7 @@ export default function RosterPage() {
                     onUnassign={(id) => void move.run(id, null)}
                   />
                   {(requests.data?.length ?? 0) > 0 && <RequestsCard requests={requests.data!} editable={editable} busyId={deciding} onDecide={(req, ok) => void decide.run(req, ok)} />}
-                  <RosterSummaryCard summary={r.summary} title={days === 14 ? "Fortnight summary" : "Week summary"} />
+                  <RosterSummaryCard summary={r.summary} title={`${PERIOD_NAMES[days] ?? "Period"} summary`} />
                 </div>
               </div>
 

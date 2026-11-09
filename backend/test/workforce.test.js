@@ -224,6 +224,31 @@ describe('HTTP flows', () => {
       assert.equal(String(moved.employee), ids.tom);
       assert.equal(String(moved.live.employee), ids.tom);
     });
+
+    test('a saved template applies to another week as drafts; month view works', async () => {
+      const from = addDays(mondayOf(localParts(new Date(), TZ).date), 7);
+      await call('POST', '/api/rosters/shifts', manager, { outlet: ids.outlet, employee: ids.aisha, date: addDays(from, 1), start: '06:00', end: '14:00' });
+      const saved = await call('POST', '/api/rosters/templates', manager, { name: 'Standard week', from, days: 7 });
+      assert.equal(saved.statusCode, 201);
+
+      const target = addDays(from, 7);
+      const applied = await call('POST', `/api/rosters/templates/${saved.json().template.id}/apply`, manager, { from: target });
+      assert.deepEqual(applied.json(), { created: 1 });
+      const month = (await call('GET', `/api/rosters?from=${from}&days=28`, manager)).json();
+      assert.equal(month.shifts.filter((s) => s.date === addDays(target, 1)).length, 1);
+    });
+  });
+
+  describe('employee MFA', () => {
+    test('employees with MFA on get an emailed code after their PIN', async () => {
+      await User.updateOne({ _id: ids.aisha }, { email: 'aisha@example.com', mfaEnabled: true });
+      const login = await call('POST', '/api/auth/employee/login', undefined, { company: 'harbourco', employeeId: 'EMP-1', pin: '246810' });
+      assert.equal(login.json().mfaRequired, true);
+      assert.equal(login.cookies.length, 0, 'no session before the second factor');
+      const code = outbox.at(-1).subject.match(/^(\d{6})/)[1];
+      const verified = await call('POST', '/api/auth/mfa/verify', undefined, { challengeId: login.json().challengeId, code });
+      assert.equal(verified.json().user.employeeId, 'EMP-1');
+    });
   });
 
   describe('clocking with geofence → approval → processing', () => {

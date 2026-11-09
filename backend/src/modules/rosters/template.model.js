@@ -20,7 +20,8 @@ const templateSchema = new mongoose.Schema(
         start: String,
         end: String,
         position: String,
-        type: String,
+        // `{ type: String }` — a bare `type: String` would make mongoose read this whole object as a type.
+        type: { type: String },
       },
     ],
     createdBy: { type: ObjectId, ref: 'User' },
