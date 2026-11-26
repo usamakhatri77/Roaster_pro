@@ -13,6 +13,8 @@ import { Onboarding } from '../src/modules/onboarding/onboarding.model.js';
 import { Appraisal } from '../src/modules/appraisals/appraisal.model.js';
 import { createPayrollService } from '../src/modules/payroll/payroll.service.js';
 import { createOnboardingService } from '../src/modules/onboarding/onboarding.service.js';
+import { BankChangeRequest } from '../src/modules/bank-accounts/bank-change.model.js';
+import { BankAudit } from '../src/modules/bank-accounts/bank-audit.model.js';
 import { HR_POLICY } from '../src/config/hr.policy.js';
 import { createCipher, hashSecret } from '../src/lib/crypto.js';
 import { classifyHours } from '../src/lib/hours.js';
@@ -35,16 +37,16 @@ const OUTLETS = [
 /** The team from the design. `age` sets a date of birth relative to today (Liam is under 18). */
 const EMPLOYEES = [
   { key: 'e1', first: 'Aisha', last: 'Rahman', id: 'EMP-1042', position: 'Barista', skills: ['Front of House'], outlet: 'cbd', rate: 28.4, type: 'part_time', age: 26, prefs: { times: ['morning'] }, bsb: '062-000', acct: '10004417', started: '2024-03-04', annual: 61.2, personal: 22.8, longService: 14.1 },
-  { key: 'e2', first: 'Tom', last: 'Whelan', id: 'EMP-1007', position: 'Shift Supervisor', skills: ['Barista', 'Front of House'], outlet: 'cbd', rate: 34.9, type: 'full_time', age: 34, bsb: '032-002', acct: '20029021', started: '2022-07-18', annual: 96.4, personal: 41.0, longService: 52.6 },
+  { key: 'e2', first: 'Tom', last: 'Whelan', id: 'EMP-1007', position: 'Shift Supervisor', skills: ['Barista', 'Front of House'], outlet: 'cbd', rate: 34.9, type: 'full_time', age: 34, bsb: '032-002', acct: '20029021', started: '2022-07-18', annual: 96.4, personal: 41.0, longService: 52.6, hecsHelp: true },
   { key: 'e3', first: 'Priya', last: 'Naidu', id: 'EMP-1098', position: 'Barista', skills: [], outlet: 'bondi', rate: 27.5, type: 'casual', age: 22, bsb: '082-001', acct: '30013388', started: '2025-02-02' },
-  { key: 'e4', first: 'Jack', last: 'Moreau', id: 'EMP-1023', position: 'Cook', skills: ['Kitchen Hand'], outlet: 'parra', rate: 31.2, type: 'full_time', age: 41, bsb: '012-003', acct: '40017714', started: '2023-11-11', annual: 70.3, personal: 22.8, longService: 22.0 },
+  { key: 'e4', first: 'Jack', last: 'Moreau', id: 'EMP-1023', position: 'Cook', skills: ['Kitchen Hand'], outlet: 'parra', rate: 31.2, type: 'full_time', age: 41, bsb: '012-003', acct: '40017714', started: '2023-11-11', annual: 70.3, personal: 22.8, longService: 22.0, hecsHelp: true },
   { key: 'e5', first: 'Ella', last: 'Nguyen', id: 'EMP-1110', position: 'Front of House', skills: ['Barista'], outlet: 'chats', rate: 26.9, type: 'part_time', age: 29, min: 15, bsb: '062-014', acct: '50001290', started: '2025-06-30', annual: 26.6, personal: 12.4, longService: 2.1 },
   {
     key: 'e6', first: 'Liam', last: "O'Dea", id: 'EMP-1131', position: 'Kitchen Hand', skills: [], outlet: 'newtown', rate: 22.4, type: 'casual', age: 17, bsb: '082-057', acct: '60005502', started: '2026-01-19',
     // After school on weekdays, any time on weekends.
     availability: [0, 1, 2, 3, 4].map((day) => ({ day, start: '15:00', end: '22:00' })).concat([5, 6].map((day) => ({ day, start: '06:00', end: '22:00' }))),
   },
-  { key: 'e7', first: 'Sofia', last: 'Castellano', id: 'EMP-1076', position: 'Barista', skills: ['Front of House'], outlet: 'newtown', rate: 28.4, type: 'part_time', age: 31, bsb: '032-198', acct: '70006634', started: '2024-09-08', annual: 48.0, personal: 19.6, longService: 11.0 },
+  { key: 'e7', first: 'Sofia', last: 'Castellano', id: 'EMP-1076', position: 'Barista', skills: ['Front of House'], outlet: 'newtown', rate: 28.4, type: 'part_time', age: 31, bsb: '032-198', acct: '70006634', started: '2024-09-08', annual: 48.0, personal: 19.6, longService: 11.0, hecsHelp: true },
   { key: 'e8', first: 'Noah', last: 'Brightwater', id: 'EMP-1145', position: 'Front of House', skills: ['Barista', 'Cook'], outlet: 'bondi', rate: 26.9, type: 'casual', age: 24, prefs: { outlets: ['bondi', 'parra'] }, bsb: '012-045', acct: '80002108', started: '2026-04-25' },
 ];
 
@@ -154,6 +156,7 @@ export async function seedDemo({ encryptionKey = process.env.ENCRYPTION_KEY, app
         startDate: e.started,
         tfnEncrypted: cipher.encrypt(DEMO_TFN),
         taxFreeThreshold: true,
+        hasHecsHelp: e.hecsHelp ?? false,
         bankAccount: { accountName: `${e.first} ${e.last}`, bsb: e.bsb, accountNumberEncrypted: cipher.encrypt(e.acct), last4: e.acct.slice(-4) },
         superFund: { ...SUPER_FUNDS[EMPLOYEES.indexOf(e) % SUPER_FUNDS.length], memberNumber: `M${e.acct.slice(-6)}` },
         workRights: { status: 'verified', verifiedAt: new Date(`${e.started}T00:00:00Z`) },
@@ -167,7 +170,7 @@ export async function seedDemo({ encryptionKey = process.env.ENCRYPTION_KEY, app
 
   // Start the workforce data from scratch.
   const scope = { company: company._id };
-  await Promise.all([Shift, ShiftRequest, RosterTemplate, TimeEntry, GeoAlert, LeaveRequest, PayRun, Onboarding, Appraisal].map((M) => M.deleteMany(scope)));
+  await Promise.all([Shift, ShiftRequest, RosterTemplate, TimeEntry, GeoAlert, LeaveRequest, PayRun, Onboarding, Appraisal, BankChangeRequest, BankAudit].map((M) => M.deleteMany(scope)));
   // Earlier seeds' new hires.
   await User.deleteMany({ company: company._id, role: 'employee', employeeId: { $nin: EMPLOYEES.map((e) => e.id) } });
   await Notification.deleteMany({ user: { $in: Object.values(emp).map((e) => e._id) } });
@@ -321,6 +324,29 @@ export async function seedDemo({ encryptionKey = process.env.ENCRYPTION_KEY, app
   }
   await Appraisal.create({ company: company._id, employee: emp.e2._id, reviewer: hrUser._id, cycle: 'H2 FY26', status: 'review', kpis: kpis([4, 5, 4, 4], [4, 5, 3, 4]), employeeComment: 'Took on closing supervisor shifts and trained two new baristas.', selfSubmittedAt: now });
   await Appraisal.create({ company: company._id, employee: emp.e1._id, reviewer: hrUser._id, cycle: 'H2 FY26', status: 'self_assessment', kpis: kpis() });
+
+  // Split bank accounts for Tom (80% primary, 20% savings) and Jack (fixed $500 + remainder).
+  await User.updateOne({ _id: emp.e2._id }, {
+    bankAccounts: [
+      { accountName: 'Tom Whelan', bsb: '032-002', accountNumberEncrypted: cipher.encrypt('20029021'), last4: '9021', splitType: 'percentage', splitValue: 80, isPrimary: true },
+      { accountName: 'Tom Savings', bsb: '032-002', accountNumberEncrypted: cipher.encrypt('20029099'), last4: '9099', splitType: 'percentage', splitValue: 20, isPrimary: false },
+    ],
+  });
+  await User.updateOne({ _id: emp.e4._id }, {
+    bankAccounts: [
+      { accountName: 'Jack Moreau', bsb: '012-003', accountNumberEncrypted: cipher.encrypt('40017714'), last4: '7714', splitType: 'remainder', splitValue: 100, isPrimary: true },
+      { accountName: 'Jack Holiday Fund', bsb: '012-003', accountNumberEncrypted: cipher.encrypt('40017799'), last4: '7799', splitType: 'fixed', splitValue: 200, isPrimary: false },
+    ],
+  });
+
+  // A pending bank change request from Sofia (wants to add a savings account).
+  await BankChangeRequest.create({
+    company: company._id,
+    employee: emp.e7._id,
+    requestedBy: emp.e7._id,
+    type: 'add',
+    proposed: { accountName: 'Sofia Savings', bsb: '032-198', accountNumberEncrypted: cipher.encrypt('70009999'), last4: '9999', splitType: 'percentage', splitValue: 30 },
+  });
 
   await Notification.create({ user: emp.e1._id, title: 'New roster published', body: 'Your shifts for this week are ready to view.', link: '/portal/roster' });
 }

@@ -27,6 +27,7 @@ export function buildPayEvent({ company, run, items }) {
       period: {
         gross: i.gross,
         paygWithheld: i.payg,
+        hecsHelp: i.hecsHelp ?? 0,
         super: i.super,
         breakdown: {
           ordinary: i.lines.filter((l) => l.kind === 'earning' && !l.key.startsWith('overtime')).reduce((s, l) => s + l.amount, 0),

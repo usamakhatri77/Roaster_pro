@@ -17,6 +17,7 @@ export interface PayLine {
 interface Money {
   gross: number;
   payg: number;
+  hecsHelp: number;
   super: number;
   net: number;
 }

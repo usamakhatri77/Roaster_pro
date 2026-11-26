@@ -77,6 +77,7 @@ export const payDetailsBody = {
     },
     tfn: str(11),
     taxFreeThreshold: { type: 'boolean' },
+    hasHecsHelp: { type: 'boolean' },
   },
 };
 

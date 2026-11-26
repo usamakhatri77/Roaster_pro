@@ -23,6 +23,18 @@ const PENALTY_KEYS = ['evening', 'saturday', 'sunday', 'publicHoliday'];
 const OVERTIME_KEYS = ['overtime1', 'overtime2'];
 
 /**
+ * HECS/HELP repayment withholding for a period's gross. Annualises the gross to find the ATO
+ * repayment rate, then applies that rate to the period gross.
+ */
+export function hecsHelpWithholding(gross, { periodDays = 14 } = {}, policy = PAYROLL_POLICY) {
+  if (gross <= 0) return 0;
+  const annualised = gross * (365 / periodDays);
+  const rate = policy.hecsHelp.rates.find(([threshold]) => annualised < threshold)?.[1] ?? 0;
+  if (!rate) return 0;
+  return round2(gross * rate);
+}
+
+/**
  * PAYG withholding for a period's gross (ATO Schedule 1 formula, see payroll.policy.js).
  * Fortnightly = the weekly amount for half the earnings × 2.
  *
@@ -53,7 +65,7 @@ export function paygWithholding(gross, { periodDays = PAYROLL_POLICY.periodDays,
  * @param {number} [input.bonusMultiplier]  > 1 pays (multiplier − 1) × ordinary-time earnings once
  * @returns {{ lines, ordinaryHours, penaltyHours, overtimeHours, leaveHours, gross, ote, payg, super, net, accrual }}
  */
-export function calculatePay({ rate, employmentType, hasTfn = true, taxFreeThreshold = true, hours = {}, leave = [], bonusMultiplier = 1 }, policy = PAYROLL_POLICY, workforce = WORKFORCE_POLICY) {
+export function calculatePay({ rate, employmentType, hasTfn = true, taxFreeThreshold = true, hasHecsHelp = false, hours = {}, leave = [], bonusMultiplier = 1 }, policy = PAYROLL_POLICY, workforce = WORKFORCE_POLICY) {
   const M = workforce.pay.multipliers;
   const lines = [];
   for (const [key, label] of EARNING_CATEGORIES) {
@@ -80,6 +92,7 @@ export function calculatePay({ rate, employmentType, hasTfn = true, taxFreeThres
   // Ordinary time earnings: everything except overtime. Super is paid on OTE.
   const ote = sum((l) => !OVERTIME_KEYS.includes(l.key));
   const payg = paygWithholding(gross, { periodDays: policy.periodDays, hasTfn, taxFreeThreshold }, policy);
+  const hecsHelp = hasHecsHelp ? hecsHelpWithholding(gross, { periodDays: policy.periodDays }, policy) : 0;
   const superAmount = round2(ote * policy.superRate);
 
   const h = (keys) => round2(keys.reduce((s, k) => s + (hours[k] ?? 0), 0));
@@ -93,7 +106,7 @@ export function calculatePay({ rate, employmentType, hasTfn = true, taxFreeThres
   const accrues = policy.leave.accruingTypes.includes(employmentType);
   const accrual = Object.fromEntries(Object.entries(policy.leave.accrualPerHour).map(([k, perHour]) => [k, accrues ? round2(accrualBase * perHour) : 0]));
 
-  return { lines, ordinaryHours, penaltyHours, overtimeHours, leaveHours, gross, ote, payg, super: superAmount, net: round2(gross - payg), accrual };
+  return { lines, ordinaryHours, penaltyHours, overtimeHours, leaveHours, gross, ote, payg, hecsHelp, super: superAmount, net: round2(gross - payg - hecsHelp), accrual };
 }
 
 /** The fortnight containing `date`, given any period start (a Monday). */

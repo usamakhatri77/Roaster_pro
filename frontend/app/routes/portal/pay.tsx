@@ -94,6 +94,7 @@ export default function PortalPay() {
                   ["Super fund", d.superFund?.name ?? "Employer's default fund"],
                   ["Tax file number", d.tfnLast3 ? `••• ••• ${d.tfnLast3}` : <Badge tone="danger">Not provided — top tax rate applies</Badge>],
                   ["Tax-free threshold", d.taxFreeThreshold ? "Claimed" : "Not claimed"],
+                  ["HECS/HELP", d.hasHecsHelp ? "Yes — extra withholding" : "No"],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-b-0">
                     <dt className="type-caption text-muted">{label}</dt>

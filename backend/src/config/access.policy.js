@@ -41,6 +41,9 @@ export const ACCESS = {
   /** Workforce cost reports. */
   viewReports: ['admin', 'hr', 'payroll'],
 
+  /** Approve bank account change requests. */
+  approveBankChanges: ['admin', 'hr', 'payroll'],
+
   // --- Workplace ---
   /** Workplace details, payroll bank account, staff accounts. */
   manageCompany: ['admin'],

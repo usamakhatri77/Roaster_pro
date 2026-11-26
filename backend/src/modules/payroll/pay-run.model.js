@@ -8,7 +8,7 @@ const lineSchema = new mongoose.Schema(
   { key: String, kind: { type: String, enum: ['earning', 'leave', 'bonus'] }, label: String, hours: Number, rate: Number, multiplier: Number, amount: Number },
   { _id: false },
 );
-const money4 = { gross: Number, payg: Number, super: Number, net: Number };
+const money4 = { gross: Number, payg: Number, hecsHelp: Number, super: Number, net: Number };
 
 /**
  * One employee's pay in a run — this is their payslip. Everything is a snapshot taken when the run

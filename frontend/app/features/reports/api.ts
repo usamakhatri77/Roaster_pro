@@ -15,4 +15,9 @@ export const reportsApi = {
   workforceCost: () => api.get<WorkforceCostReport>("/reports/workforce-cost"),
   csvUrl: `${API_BASE}/reports/workforce-cost.csv`,
   pdfUrl: `${API_BASE}/reports/workforce-cost.pdf`,
+  xlsxUrl: `${API_BASE}/reports/workforce-cost.xlsx`,
+  salaryRegisterUrl: `${API_BASE}/reports/salary-register.xlsx`,
+  taxSummaryUrl: `${API_BASE}/reports/tax-summary.xlsx`,
+  superLiabilityUrl: `${API_BASE}/reports/super-liability.xlsx`,
+  leaveLiabilityUrl: `${API_BASE}/reports/leave-liability.xlsx`,
 };

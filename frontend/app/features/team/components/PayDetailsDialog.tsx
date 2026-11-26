@@ -23,6 +23,7 @@ interface Values {
   memberNumber: string;
   tfn: string;
   taxFreeThreshold: boolean;
+  hasHecsHelp: boolean;
 }
 
 const toValues = (p: PayDetails | null, name: string): Values => ({
@@ -34,6 +35,7 @@ const toValues = (p: PayDetails | null, name: string): Values => ({
   memberNumber: p?.superFund?.memberNumber ?? "",
   tfn: "",
   taxFreeThreshold: p?.taxFreeThreshold ?? true,
+  hasHecsHelp: p?.hasHecsHelp ?? false,
 });
 
 const validate = createValidator<Values>({
@@ -69,7 +71,7 @@ export function PayDetailsDialog({ open, name, current, onClose, onSubmit }: Pay
       form.setErrors({ bsb: "Enter the BSB." });
       return;
     }
-    const input: PayDetailsInput = { taxFreeThreshold: v.taxFreeThreshold };
+    const input: PayDetailsInput = { taxFreeThreshold: v.taxFreeThreshold, hasHecsHelp: v.hasHecsHelp };
     if (bankChanged) input.bankAccount = { accountName: v.accountName.trim() || name, bsb: v.bsb.trim(), accountNumber: v.accountNumber.trim() };
     if (v.superName.trim()) input.superFund = { name: v.superName.trim(), usi: v.usi.trim(), memberNumber: v.memberNumber.trim() };
     if (v.tfn.trim()) input.tfn = v.tfn.replace(/\s/g, "");
@@ -128,6 +130,7 @@ export function PayDetailsDialog({ open, name, current, onClose, onSubmit }: Pay
             {...form.field("tfn")}
           />
           <Checkbox label="Claim the tax-free threshold (only from one employer)" {...form.checkbox("taxFreeThreshold")} />
+          <Checkbox label="HECS/HELP or student loan debt (additional withholding applies)" {...form.checkbox("hasHecsHelp")} />
         </fieldset>
       </form>
     </Dialog>

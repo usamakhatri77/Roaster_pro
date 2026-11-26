@@ -77,6 +77,8 @@ const userSchema = new mongoose.Schema(
     startDate: String,
     /** Scale 2 (true) or scale 1 PAYG withholding. Only meaningful with a TFN on file. */
     taxFreeThreshold: { type: Boolean, default: true },
+    /** True when the employee has a HECS/HELP or similar student loan debt — extra withholding applies. */
+    hasHecsHelp: { type: Boolean, default: false },
     /** Where wages go. The account number is AES-encrypted; `last4` is kept for display. */
     bankAccount: {
       accountName: String,
@@ -84,6 +86,16 @@ const userSchema = new mongoose.Schema(
       accountNumberEncrypted: { type: String, select: false },
       last4: String,
     },
+    /** Split bank accounts — when present, wages are split across these accounts. */
+    bankAccounts: [{
+      accountName: String,
+      bsb: String,
+      accountNumberEncrypted: { type: String, select: false },
+      last4: String,
+      splitType: { type: String, enum: ['percentage', 'fixed', 'remainder'], default: 'remainder' },
+      splitValue: { type: Number, default: 100 },
+      isPrimary: { type: Boolean, default: true },
+    }],
     superFund: { name: String, usi: String, memberNumber: String },
     workRights: {
       status: { type: String, enum: ['pending', 'verified'], default: 'pending' },

@@ -21,6 +21,7 @@ import payrollRoutes from './modules/payroll/payroll.routes.js';
 import onboardingRoutes from './modules/onboarding/onboarding.routes.js';
 import appraisalRoutes from './modules/appraisals/appraisal.routes.js';
 import reportRoutes from './modules/reports/report.routes.js';
+import bankAccountRoutes from './modules/bank-accounts/bank-account.routes.js';
 
 /**
  * Builds the app without listening, so tests can use `app.inject()`.
@@ -87,6 +88,7 @@ export async function buildApp({ env = {}, mailTransport, logger } = {}) {
   await app.register(reportRoutes, { prefix: '/api/reports' });
   await app.register(onboardingRoutes, { prefix: '/api/onboarding' });
   await app.register(appraisalRoutes, { prefix: '/api/appraisals' });
+  await app.register(bankAccountRoutes, { prefix: '/api/bank-accounts' });
   // Register new feature modules here.
 
   return app;

@@ -5,12 +5,14 @@ import { buildApp } from '../src/app.js';
 import { createPdf } from '../src/lib/pdf.js';
 import { addDays, localParts, mondayOf } from '../src/lib/time.js';
 import { hashSecret } from '../src/lib/crypto.js';
-import { calculatePay, financialYearStart, paygWithholding, periodContaining } from '../src/modules/payroll/pay.engine.js';
+import { calculatePay, financialYearStart, hecsHelpWithholding, paygWithholding, periodContaining } from '../src/modules/payroll/pay.engine.js';
 import { abaProblems, generateAba } from '../src/modules/payroll/aba.js';
 import { bandFor, weightedScore } from '../src/modules/appraisals/appraisal.service.js';
 import { User } from '../src/modules/users/user.model.js';
 import { TimeEntry } from '../src/modules/timesheets/time-entry.model.js';
 import { Shift } from '../src/modules/rosters/shift.model.js';
+import { BankChangeRequest } from '../src/modules/bank-accounts/bank-change.model.js';
+import { BankAudit } from '../src/modules/bank-accounts/bank-audit.model.js';
 import { seedDemo } from '../scripts/demo-data.js';
 
 const TZ = 'Australia/Sydney';
@@ -35,6 +37,27 @@ describe('PAYG withholding (pay.engine.js)', () => {
   });
 });
 
+describe('HECS/HELP withholding (pay.engine.js)', () => {
+  test('below the first threshold → $0', () => {
+    // $1000 fortnightly → annualised $26,071 < $54,435 threshold → 0%
+    assert.equal(hecsHelpWithholding(1000), 0);
+  });
+  test('mid-range: 3% rate on $80k annualised', () => {
+    // $80000 / (365/14) = ~3068.49 gross per fortnight. Annualised back = $80000, which falls in the 74855–79346 bracket = 3.5% wait...
+    // Let's be precise: $2900 × (365/14) = $75,607 → between 74,855 and 79,346 → rate = 0.035
+    const result = hecsHelpWithholding(2900);
+    assert.equal(result, Math.round(2900 * 0.035 * 100) / 100); // 101.50
+  });
+  test('high income: 10% at the top bracket', () => {
+    // $7000 × (365/14) = $182,500 → above $159,663 → rate = 0.10
+    assert.equal(hecsHelpWithholding(7000), 700); // 10% of 7000
+  });
+  test('zero or negative gross → $0', () => {
+    assert.equal(hecsHelpWithholding(0), 0);
+    assert.equal(hecsHelpWithholding(-100), 0);
+  });
+});
+
 describe('gross to net (calculatePay)', () => {
   const hours = { ordinary: 60, saturday: 8, overtime1: 2 };
 
@@ -45,6 +68,21 @@ describe('gross to net (calculatePay)', () => {
     assert.equal(p.super, 252); // 12% of OTE, not of the overtime
     assert.equal(p.net, p.gross - p.payg);
     assert.deepEqual([p.ordinaryHours, p.penaltyHours, p.overtimeHours], [60, 8, 2]);
+  });
+
+  test('HECS/HELP deduction reduces net pay', () => {
+    const without = calculatePay({ rate: 30, employmentType: 'full_time', hours, hasHecsHelp: false });
+    const with_ = calculatePay({ rate: 30, employmentType: 'full_time', hours, hasHecsHelp: true });
+    assert.equal(with_.gross, without.gross);
+    assert.ok(with_.hecsHelp > 0, 'HECS/HELP deduction should be > 0');
+    assert.equal(with_.net, Math.round((with_.gross - with_.payg - with_.hecsHelp) * 100) / 100);
+    assert.ok(with_.net < without.net, 'net with HECS/HELP should be less');
+  });
+
+  test('no HECS/HELP when hasHecsHelp is false', () => {
+    const p = calculatePay({ rate: 30, employmentType: 'full_time', hours, hasHecsHelp: false });
+    assert.equal(p.hecsHelp, 0);
+    assert.equal(p.net, Math.round((p.gross - p.payg) * 100) / 100);
   });
 
   test('leave accrues on ordinary time for permanent staff, never for casuals', () => {
@@ -94,6 +132,15 @@ describe('ABA file (aba.js)', () => {
     assert.equal(trailer.slice(30, 40), '0000400318');
     assert.equal(trailer.slice(40, 50), '0000400318');
     assert.equal(trailer.slice(74, 80), '000003');
+  });
+
+  test('split bank accounts generate multiple ABA records per employee', () => {
+    const splitPayments = [
+      { name: 'Tom Whelan', bsb: '032002', accountNumber: '20029021', amount: 1702.72, reference: 'PAY EMP-1007' },
+      { name: 'Tom Whelan', bsb: '032002', accountNumber: '20029099', amount: 425.68, reference: 'PAY EMP-1007' },
+    ];
+    const { records } = generateAba(payer, splitPayments, { processDate: '2026-10-01' });
+    assert.equal(records, 2, 'should have two ABA records for split accounts');
   });
 
   test('lists exactly what is missing', () => {
@@ -191,11 +238,11 @@ describe('HTTP flows (demo workplace)', () => {
     assert.equal((await call('GET', '/api/dashboard', sam)).json().code, 'NO_WORKPLACE');
     assert.equal((await call('GET', '/api/companies/slug-available?slug=harbourco', sam)).json().available, false);
 
-    const taken = await call('POST', '/api/companies', sam, { name: 'Sam’s Café', slug: 'harbourco', outlet: { name: 'Newtown' } });
+    const taken = await call('POST', '/api/companies', sam, { name: "Sam\u2019s Caf\u00e9", slug: 'harbourco', outlet: { name: 'Newtown' } });
     assert.equal(taken.statusCode, 409);
     assert.equal(taken.json().fields.slug, 'That identifier is taken. Try another.');
 
-    const res = await call('POST', '/api/companies', sam, { name: 'Sam’s Café', slug: 'sams-cafe', timeZone: 'Australia/Melbourne', outlet: { name: 'Fitzroy', state: 'VIC' } });
+    const res = await call('POST', '/api/companies', sam, { name: "Sam\u2019s Caf\u00e9", slug: 'sams-cafe', timeZone: 'Australia/Melbourne', outlet: { name: 'Fitzroy', state: 'VIC' } });
     assert.equal(res.statusCode, 201);
     assert.equal(res.json().user.role, 'admin');
     assert.equal(res.json().user.company.slug, 'sams-cafe');
@@ -246,6 +293,21 @@ describe('HTTP flows (demo workplace)', () => {
     await employee(login.employeeId, reset.pin);
   });
 
+  test('HECS/HELP: pay details show hasHecsHelp and it can be toggled', async () => {
+    // Tom has hasHecsHelp: true from demo data
+    const tomProfile = (await call('GET', `/api/employees/${(await User.findOne({ employeeId: 'EMP-1007' }))._id}/profile`, s.hr)).json().employee;
+    assert.equal(tomProfile.payDetails.hasHecsHelp, true);
+
+    // Toggle it off
+    const tomId = (await User.findOne({ employeeId: 'EMP-1007' }))._id.toString();
+    await call('PUT', `/api/employees/${tomId}/pay-details`, s.hr, { hasHecsHelp: false });
+    const updated = (await call('GET', `/api/employees/${tomId}/profile`, s.hr)).json().employee;
+    assert.equal(updated.payDetails.hasHecsHelp, false);
+
+    // Toggle it back on
+    await call('PUT', `/api/employees/${tomId}/pay-details`, s.hr, { hasHecsHelp: true });
+  });
+
   test('leave: request → approve deducts the balance, opens the shifts and blocks re-rostering', async () => {
     const from = addDays(mondayOf(today()), 14);
     // Give Aisha a published shift that week so approval has something to open up.
@@ -289,7 +351,9 @@ describe('HTTP flows (demo workplace)', () => {
     assert.equal(run.status, 'draft');
     const tom = run.items.find((i) => i.employee.name === 'Tom Whelan');
     assert.ok(tom.lines.some((l) => l.key === 'leave_compassionate'), 'compassionate leave is paid');
-    assert.ok(run.items.every((i) => Math.abs(i.net - (i.gross - i.payg)) < 0.005));
+    // Tom has hasHecsHelp: true, so his HECS/HELP deduction should be in the response
+    assert.ok(tom.hecsHelp >= 0, 'hecsHelp should be present in pay item');
+    assert.ok(run.items.every((i) => Math.abs(i.net - (i.gross - i.payg - (i.hecsHelp ?? 0))) < 0.005));
 
     assert.equal((await call('POST', `/api/payroll/runs/${run.id}/stp`, s.payroll)).json().code, 'PAY_RUN_STATE');
     const approved = (await call('POST', `/api/payroll/runs/${run.id}/approve`, s.payroll)).json().run;
@@ -298,7 +362,8 @@ describe('HTTP flows (demo workplace)', () => {
     assert.equal((await call('POST', `/api/payroll/runs/${run.id}/stp`, s.payroll)).json().code, 'ABA_NOT_GENERATED');
 
     const aba = (await call('POST', `/api/payroll/runs/${run.id}/aba`, s.payroll)).json().run.aba;
-    assert.equal(aba.records, run.items.length);
+    // ABA records may be more than items due to split bank accounts (Tom has two accounts)
+    assert.ok(aba.records >= run.items.length, 'ABA should have at least one record per employee (more for splits)');
     const file = await call('GET', `/api/payroll/runs/${run.id}/aba`, s.payroll);
     assert.match(file.headers['content-disposition'], /\.aba"/);
     assert.ok(file.body.split('\r\n').filter(Boolean).every((l) => l.length === 120));
@@ -314,6 +379,67 @@ describe('HTTP flows (demo workplace)', () => {
     assert.ok(pdf.rawPayload.subarray(0, 8).toString() === '%PDF-1.4');
     // Someone else's payslip is not found.
     assert.equal((await call('GET', `/api/me/payslips/${mine[0].id}`, s.tom)).statusCode, 404);
+  });
+
+  test('bank accounts: list, change request, approve workflow and audit', async () => {
+    const tomId = (await User.findOne({ employeeId: 'EMP-1007' }))._id.toString();
+
+    // List Tom's split accounts
+    const accounts = (await call('GET', `/api/bank-accounts/${tomId}`, s.hr)).json().accounts;
+    assert.equal(accounts.length, 2, 'Tom should have 2 bank accounts');
+    assert.ok(accounts.some((a) => a.isPrimary));
+    assert.ok(accounts.some((a) => a.splitType === 'percentage' && a.splitValue === 20));
+
+    // Sofia's pending bank change request exists from seeder
+    const pending = (await call('GET', '/api/bank-accounts/requests/pending', s.hr)).json().requests;
+    assert.ok(pending.length >= 1, 'at least one pending request from seeder');
+    const sofiaReq = pending.find((r) => r.proposed?.last4 === '9999');
+    assert.ok(sofiaReq, "Sofia's pending request should exist");
+
+    // Approve it
+    const reviewed = (await call('POST', `/api/bank-accounts/requests/${sofiaReq.id}/review`, s.hr, { approved: true, note: 'Looks good' })).json().request;
+    assert.equal(reviewed.status, 'approved');
+
+    // Check audit log
+    const sofiaId = (await User.findOne({ employeeId: 'EMP-1076' }))._id.toString();
+    const audit = (await call('GET', `/api/bank-accounts/${sofiaId}/audit`, s.hr)).json().entries;
+    assert.ok(audit.length >= 1, 'audit entry exists after approval');
+    assert.equal(audit[0].action, 'approve');
+
+    // Can't approve again
+    const double = await call('POST', `/api/bank-accounts/requests/${sofiaReq.id}/review`, s.hr, { approved: true });
+    assert.equal(double.json().code, 'ALREADY_REVIEWED');
+  });
+
+  test('employee portal: bank account list and change request', async () => {
+    // Tom can list his own bank accounts
+    const mine = (await call('GET', '/api/me/bank-accounts', s.tom)).json().accounts;
+    assert.equal(mine.length, 2, 'Tom sees his 2 accounts in the portal');
+
+    // Tom requests a change
+    const req = await call('POST', '/api/me/bank-accounts/request', s.tom, {
+      type: 'add',
+      proposed: { accountName: 'Tom Emergency', bsb: '032-002', accountNumber: '20029100', splitType: 'fixed', splitValue: 50 },
+    });
+    assert.equal(req.statusCode, 201);
+    assert.equal(req.json().request.type, 'add');
+    assert.equal(req.json().request.status, 'pending');
+  });
+
+  test('Excel reports: workforce cost xlsx is a valid file', async () => {
+    const xlsx = await call('GET', '/api/reports/workforce-cost.xlsx', s.hr);
+    assert.equal(xlsx.statusCode, 200);
+    assert.match(xlsx.headers['content-type'], /spreadsheetml/);
+    assert.ok(xlsx.rawPayload.length > 100, 'xlsx file should have content');
+  });
+
+  test('Excel reports: salary register, tax summary, super and leave liability', async () => {
+    for (const path of ['/api/reports/salary-register.xlsx', '/api/reports/tax-summary.xlsx', '/api/reports/super-liability.xlsx', '/api/reports/leave-liability.xlsx']) {
+      const res = await call('GET', path, s.hr);
+      assert.equal(res.statusCode, 200, `${path} should return 200`);
+      assert.match(res.headers['content-type'], /spreadsheetml/, `${path} should be xlsx`);
+      assert.ok(res.rawPayload.length > 100, `${path} should have content`);
+    }
   });
 
   test('onboarding: auto tasks tick themselves from the data; manual ones by HR', async () => {

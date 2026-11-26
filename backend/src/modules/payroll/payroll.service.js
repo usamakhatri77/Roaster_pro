@@ -22,7 +22,7 @@ const nameOf = (u) => `${u.firstName} ${u.lastName}`;
 const money = (n) => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD' });
 const UNAPPROVED = ['open', 'submitted', 'queried'];
 const PAID = ['approved', 'completed'];
-const MONEY_KEYS = ['gross', 'payg', 'super', 'net'];
+const MONEY_KEYS = ['gross', 'payg', 'hecsHelp', 'super', 'net'];
 const HOUR_KEYS = ['ordinaryHours', 'penaltyHours', 'overtimeHours', 'leaveHours'];
 
 const sumBy = (rows, keys) => Object.fromEntries(keys.map((k) => [k, round2(rows.reduce((s, r) => s + (r[k] ?? 0), 0))]));
@@ -70,6 +70,7 @@ function presentItem(i) {
     gross: i.gross,
     ote: i.ote,
     payg: i.payg,
+    hecsHelp: i.hecsHelp ?? 0,
     super: i.super,
     net: i.net,
     accrual: i.accrual,
@@ -134,12 +135,12 @@ export function createPayrollService(app) {
 
   /** Year-to-date totals per employee from earlier approved runs in the same financial year. */
   async function priorYtd(company, period) {
-    const runs = await PayRun.find({ company, status: { $in: PAID }, periodStart: { $gte: financialYearStart(period.from), $lt: period.from } }, 'items.employee items.gross items.payg items.super items.net').lean();
+    const runs = await PayRun.find({ company, status: { $in: PAID }, periodStart: { $gte: financialYearStart(period.from), $lt: period.from } }, 'items.employee items.gross items.payg items.hecsHelp items.super items.net').lean();
     const map = new Map();
     for (const r of runs) {
       for (const i of r.items) {
         const id = String(i.employee);
-        const acc = map.get(id) ?? { gross: 0, payg: 0, super: 0, net: 0 };
+        const acc = map.get(id) ?? { gross: 0, payg: 0, hecsHelp: 0, super: 0, net: 0 };
         for (const k of MONEY_KEYS) acc[k] += i[k] ?? 0;
         map.set(id, acc);
       }
@@ -230,11 +231,13 @@ export function createPayrollService(app) {
             employmentType: e.employmentType,
             hasTfn: Boolean(e.tfnEncrypted),
             taxFreeThreshold: e.taxFreeThreshold ?? true,
+            hasHecsHelp: e.hasHecsHelp ?? false,
             hours: sumHours(hoursBy.get(id) ?? []),
             leave: leave.get(id) ?? [],
             bonusMultiplier: appraisal?.bonusMultiplier ?? 1,
           });
-          const prior = ytd.get(id) ?? { gross: 0, payg: 0, super: 0, net: 0 };
+          const prior = ytd.get(id) ?? { gross: 0, payg: 0, hecsHelp: 0, super: 0, net: 0 };
+          if (prior.hecsHelp == null) prior.hecsHelp = 0;
           return {
             employee: e._id,
             name: nameOf(e),
@@ -291,17 +294,31 @@ export function createPayrollService(app) {
       return presentRun(run);
     },
 
-    /** Step 3: the ABA file. Needs the workplace's bank details and every payee's account. */
+    /** Step 3: the ABA file. Needs the workplace's bank details and every payee's account. Supports split bank accounts. */
     async generateAba(user, id) {
       const run = await loadRun(user, id, ['approved', 'completed']);
       const company = await Company.findById(user.company._id);
-      const people = await User.find({ _id: { $in: run.items.map((i) => i.employee) } }).select('+bankAccount.accountNumberEncrypted');
+      const people = await User.find({ _id: { $in: run.items.map((i) => i.employee) } }).select('+bankAccount.accountNumberEncrypted +bankAccounts.accountNumberEncrypted');
       const byId = new Map(people.map((p) => [String(p._id), p]));
-      const payments = run.items.map((i) => {
+      const payments = [];
+      for (const i of run.items) {
         const p = byId.get(String(i.employee));
-        const enc = p?.bankAccount?.accountNumberEncrypted;
-        return { name: i.name, bsb: p?.bankAccount?.bsb, accountNumber: enc ? cipher.decrypt(enc) : null, amount: i.net, reference: `PAY ${i.employeeId ?? ''}`.trim() };
-      });
+        const ref = `PAY ${i.employeeId ?? ''}`.trim();
+        // If the employee has split bank accounts, generate one payment per split.
+        if (p?.bankAccounts?.length > 1) {
+          const { createBankAccountService } = await import('../bank-accounts/bank-account.service.js');
+          const bankService = createBankAccountService({ config: { ENCRYPTION_KEY: app.config.ENCRYPTION_KEY } });
+          const splits = bankService.splitPayments(p.bankAccounts, i.net);
+          for (const s of splits) {
+            const acct = p.bankAccounts[s.index];
+            const enc = acct?.accountNumberEncrypted;
+            payments.push({ name: i.name, bsb: acct?.bsb, accountNumber: enc ? cipher.decrypt(enc) : null, amount: s.amount, reference: ref });
+          }
+        } else {
+          const enc = p?.bankAccount?.accountNumberEncrypted;
+          payments.push({ name: i.name, bsb: p?.bankAccount?.bsb, accountNumber: enc ? cipher.decrypt(enc) : null, amount: i.net, reference: ref });
+        }
+      }
       const payer = company.payroll?.bank ?? {};
       const problems = abaProblems(payer, payments);
       if (problems.length) throw AppError.badRequest('ABA_NOT_READY', problems.join(' '));

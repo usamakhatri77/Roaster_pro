@@ -1,6 +1,7 @@
 import { STAFF_ROLES } from '../../config/access.policy.js';
 import { WORKFORCE_POLICY } from '../../config/workforce.policy.js';
 import { AppError } from '../../lib/errors.js';
+import { createCipher } from '../../lib/crypto.js';
 import { mondayOf, todayIn } from '../../lib/time.js';
 import { issueToken } from '../tokens/token.service.js';
 import { Outlet } from '../outlets/outlet.model.js';
@@ -27,6 +28,7 @@ const slugTaken = () => AppError.conflict('SLUG_TAKEN', 'That identifier is take
 
 /** Workplace setup, settings and staff accounts. */
 export function createCompanyService(app) {
+  const cipher = createCipher(app.config.ENCRYPTION_KEY);
   const link = (path, token) => `${app.config.APP_URL}${path}?token=${encodeURIComponent(token)}`;
 
   async function assertLastAdminStays(company, user, next) {
@@ -73,17 +75,32 @@ export function createCompanyService(app) {
     },
 
     async settings(user) {
-      return presentCompanySettings(await Company.findById(user.company._id));
+      const company = await Company.findById(user.company._id).select('+payroll.bank.accountNumberEncrypted');
+      let decrypted = company.payroll?.bank?.accountNumber || '';
+      if (company.payroll?.bank?.accountNumberEncrypted) {
+        try { decrypted = cipher.decrypt(company.payroll.bank.accountNumberEncrypted); } catch { /* use plaintext fallback */ }
+      }
+      return presentCompanySettings(company, { decryptedAccountNumber: decrypted });
     },
 
     async updateSettings(user, input) {
-      const company = await Company.findById(user.company._id);
+      const company = await Company.findById(user.company._id).select('+payroll.bank.accountNumberEncrypted');
       const { payroll, ...rest } = input;
       Object.assign(company, rest);
       if (payroll?.periodStart !== undefined) company.payroll.periodStart = mondayOf(payroll.periodStart);
-      if (payroll?.bank) Object.assign(company.payroll.bank, payroll.bank);
+      if (payroll?.bank) {
+        const { accountNumber, ...bankRest } = payroll.bank;
+        Object.assign(company.payroll.bank, bankRest);
+        if (accountNumber !== undefined) {
+          company.payroll.bank.accountNumber = accountNumber;
+          if (accountNumber) {
+            company.payroll.bank.accountNumberEncrypted = cipher.encrypt(accountNumber);
+            company.payroll.bank.last4 = accountNumber.slice(-4);
+          }
+        }
+      }
       await company.save();
-      return presentCompanySettings(company);
+      return presentCompanySettings(company, { decryptedAccountNumber: payroll?.bank?.accountNumber || company.payroll?.bank?.accountNumber || '' });
     },
 
     // --- Staff accounts (managers, HR, payroll, admins) ---

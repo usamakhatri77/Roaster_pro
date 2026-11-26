@@ -1,10 +1,13 @@
+import ExcelJS from 'exceljs';
 import { PAYROLL_POLICY } from '../../config/payroll.policy.js';
 import { WORKFORCE_POLICY } from '../../config/workforce.policy.js';
 import { createPdf } from '../../lib/pdf.js';
 import { addDays, dayNumber, formatDay, mondayOf, todayIn } from '../../lib/time.js';
 import { timeZoneOf } from '../employees/employee.service.js';
 import { Outlet } from '../outlets/outlet.model.js';
+import { financialYearStart } from '../payroll/pay.engine.js';
 import { paygWithholding } from '../payroll/pay.engine.js';
+import { PayRun } from '../payroll/pay-run.model.js';
 import { plannedHours } from '../rosters/roster.service.js';
 import { Shift } from '../rosters/shift.model.js';
 import { TimeEntry } from '../timesheets/time-entry.model.js';
@@ -184,6 +187,235 @@ export function createReportService() {
       for (const o of r.byOutlet) row([o.outlet.name, money(o.ordinary), money(o.penalty), money(o.total)], outletCols);
       pdf.text('Estimated from timesheets: hours × base rate × award multipliers. PAYG is an estimate; pay runs hold the exact figures.', L, pdf.height - 40, { size: 8, color: '#707EAE' });
       return { fileName: `workforce-cost_${r.from}_${r.to}.pdf`, buffer: pdf.toBuffer() };
+    },
+
+    /** Multi-sheet Excel workbook of the workforce cost report. */
+    async xlsx(user) {
+      const r = await this.workforceCost(user);
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'RosterPro';
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4318FF' } };
+      const headerFont = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+      const moneyFmt = '$#,##0.00';
+
+      // Sheet 1: Weekly Summary
+      const ws1 = wb.addWorksheet('Weekly Summary');
+      ws1.columns = [
+        { header: 'Week', key: 'label', width: 10 },
+        { header: 'Week starting', key: 'monday', width: 14 },
+        { header: 'Wage cost', key: 'wageCost', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Paid hours', key: 'paidHours', width: 12, style: { numFmt: '0.0' } },
+        { header: 'Rostered hours', key: 'rosteredHours', width: 14, style: { numFmt: '0.0' } },
+        { header: 'Overtime hours', key: 'overtimeHours', width: 14, style: { numFmt: '0.0' } },
+        { header: 'PAYG (est.)', key: 'payg', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Super', key: 'super', width: 14, style: { numFmt: moneyFmt } },
+      ];
+      ws1.getRow(1).eachCell((cell) => { cell.fill = headerFill; cell.font = headerFont; });
+      for (const w of r.weeks) ws1.addRow(w);
+
+      // Sheet 2: Outlet Breakdown
+      const ws2 = wb.addWorksheet('Outlet Breakdown');
+      ws2.columns = [
+        { header: 'Outlet', key: 'outlet', width: 24 },
+        { header: 'Ordinary', key: 'ordinary', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Penalties & overtime', key: 'penalty', width: 20, style: { numFmt: moneyFmt } },
+        { header: 'Total', key: 'total', width: 14, style: { numFmt: moneyFmt } },
+      ];
+      ws2.getRow(1).eachCell((cell) => { cell.fill = headerFill; cell.font = headerFont; });
+      for (const o of r.byOutlet) ws2.addRow({ outlet: o.outlet.name, ordinary: o.ordinary, penalty: o.penalty, total: o.total });
+      const totalRow = ws2.addRow({ outlet: 'TOTAL', ordinary: r.byOutlet.reduce((s, o) => s + o.ordinary, 0), penalty: r.byOutlet.reduce((s, o) => s + o.penalty, 0), total: r.byOutlet.reduce((s, o) => s + o.total, 0) });
+      totalRow.font = { bold: true };
+
+      // Sheet 3: Period Comparison
+      const ws3 = wb.addWorksheet('Period Comparison');
+      ws3.columns = [
+        { header: 'Metric', key: 'label', width: 28 },
+        { header: 'Value', key: 'value', width: 16 },
+        { header: 'Change (%)', key: 'change', width: 14, style: { numFmt: '0.00"%"' } },
+      ];
+      ws3.getRow(1).eachCell((cell) => { cell.fill = headerFill; cell.font = headerFont; });
+      for (const m of r.periodOverPeriod) ws3.addRow({ label: m.label, value: m.value, change: m.change });
+
+      const buffer = await wb.xlsx.writeBuffer();
+      return { fileName: `workforce-cost_${r.from}_${r.to}.xlsx`, buffer: Buffer.from(buffer) };
+    },
+
+    /** Salary register: every pay run item in a date range. */
+    async salaryRegister(user, { from, to }) {
+      const company = user.company._id;
+      const query = { company, status: { $in: ['approved', 'completed'] } };
+      if (from) query.periodStart = { ...(query.periodStart || {}), $gte: from };
+      if (to) query.periodEnd = { ...(query.periodEnd || {}), $lte: to };
+      const runs = await PayRun.find(query).sort({ periodStart: 1 }).lean();
+      const rows = [];
+      for (const r of runs) {
+        for (const i of r.items) {
+          rows.push({ name: i.name, employeeId: i.employeeId, period: `${r.periodStart} – ${r.periodEnd}`, gross: i.gross, payg: i.payg, hecsHelp: i.hecsHelp ?? 0, super: i.super, net: i.net });
+        }
+      }
+      return rows;
+    },
+
+    async salaryRegisterXlsx(user, opts) {
+      const rows = await this.salaryRegister(user, opts);
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'RosterPro';
+      const ws = wb.addWorksheet('Salary Register');
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4318FF' } };
+      const headerFont = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+      const moneyFmt = '$#,##0.00';
+      ws.columns = [
+        { header: 'Employee', key: 'name', width: 24 },
+        { header: 'ID', key: 'employeeId', width: 12 },
+        { header: 'Period', key: 'period', width: 28 },
+        { header: 'Gross', key: 'gross', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'PAYG', key: 'payg', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'HECS/HELP', key: 'hecsHelp', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Super', key: 'super', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Net', key: 'net', width: 14, style: { numFmt: moneyFmt } },
+      ];
+      ws.getRow(1).eachCell((cell) => { cell.fill = headerFill; cell.font = headerFont; });
+      for (const r of rows) ws.addRow(r);
+      const buffer = await wb.xlsx.writeBuffer();
+      return { fileName: `salary-register_${opts.from ?? 'all'}_${opts.to ?? 'all'}.xlsx`, buffer: Buffer.from(buffer) };
+    },
+
+    /** Tax summary: per-employee totals for a financial year. */
+    async taxSummary(user, { financialYear } = {}) {
+      const company = user.company._id;
+      const today = todayIn(timeZoneOf(user));
+      const fyStart = financialYear || financialYearStart(today);
+      const fyEnd = `${Number(fyStart.slice(0, 4)) + 1}-06-30`;
+      const runs = await PayRun.find({ company, status: { $in: ['approved', 'completed'] }, periodStart: { $gte: fyStart, $lte: fyEnd } }).lean();
+      const byEmployee = new Map();
+      for (const r of runs) {
+        for (const i of r.items) {
+          const id = i.employeeId ?? String(i.employee);
+          const acc = byEmployee.get(id) ?? { name: i.name, employeeId: i.employeeId, gross: 0, payg: 0, hecsHelp: 0, super: 0 };
+          acc.gross += i.gross ?? 0;
+          acc.payg += i.payg ?? 0;
+          acc.hecsHelp += i.hecsHelp ?? 0;
+          acc.super += i.super ?? 0;
+          byEmployee.set(id, acc);
+        }
+      }
+      return { financialYear: fyStart, rows: [...byEmployee.values()].map((r) => ({ ...r, gross: round2(r.gross), payg: round2(r.payg), hecsHelp: round2(r.hecsHelp), super: round2(r.super) })) };
+    },
+
+    async taxSummaryXlsx(user, opts) {
+      const { financialYear, rows } = await this.taxSummary(user, opts);
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'RosterPro';
+      const ws = wb.addWorksheet('Tax Summary');
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4318FF' } };
+      const headerFont = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+      const moneyFmt = '$#,##0.00';
+      ws.columns = [
+        { header: 'Employee', key: 'name', width: 24 },
+        { header: 'ID', key: 'employeeId', width: 12 },
+        { header: 'Gross', key: 'gross', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'PAYG withheld', key: 'payg', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'HECS/HELP', key: 'hecsHelp', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Super', key: 'super', width: 14, style: { numFmt: moneyFmt } },
+      ];
+      ws.getRow(1).eachCell((cell) => { cell.fill = headerFill; cell.font = headerFont; });
+      for (const r of rows) ws.addRow(r);
+      const buffer = await wb.xlsx.writeBuffer();
+      return { fileName: `tax-summary_${financialYear.slice(0, 4)}-${Number(financialYear.slice(0, 4)) + 1}.xlsx`, buffer: Buffer.from(buffer) };
+    },
+
+    /** Super liability: outstanding super grouped by employee and fund. */
+    async superLiability(user) {
+      const company = user.company._id;
+      const employees = await User.find({ company, role: 'employee', isActive: true }, 'firstName lastName employeeId baseRate employmentType superFund').lean();
+      const runs = await PayRun.find({ company, status: { $in: ['approved', 'completed'] } }).sort({ periodStart: -1 }).limit(6).lean();
+      const rows = employees.map((e) => {
+        let ote = 0;
+        let superPaid = 0;
+        for (const r of runs) {
+          const item = r.items.find((i) => String(i.employee) === String(e._id));
+          if (item) { ote += item.ote ?? 0; superPaid += item.super ?? 0; }
+        }
+        return {
+          name: `${e.firstName} ${e.lastName}`,
+          employeeId: e.employeeId,
+          superFund: e.superFund?.name ?? 'Default fund',
+          ote: round2(ote),
+          superRate: PAYROLL_POLICY.superRate,
+          calculatedSuper: round2(ote * PAYROLL_POLICY.superRate),
+          superPaid: round2(superPaid),
+        };
+      });
+      return rows;
+    },
+
+    async superLiabilityXlsx(user) {
+      const rows = await this.superLiability(user);
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'RosterPro';
+      const ws = wb.addWorksheet('Super Liability');
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4318FF' } };
+      const headerFont = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+      const moneyFmt = '$#,##0.00';
+      ws.columns = [
+        { header: 'Employee', key: 'name', width: 24 },
+        { header: 'ID', key: 'employeeId', width: 12 },
+        { header: 'Super fund', key: 'superFund', width: 24 },
+        { header: 'OTE', key: 'ote', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Rate', key: 'superRate', width: 10, style: { numFmt: '0%' } },
+        { header: 'Calculated super', key: 'calculatedSuper', width: 16, style: { numFmt: moneyFmt } },
+        { header: 'Super paid', key: 'superPaid', width: 14, style: { numFmt: moneyFmt } },
+      ];
+      ws.getRow(1).eachCell((cell) => { cell.fill = headerFill; cell.font = headerFont; });
+      for (const r of rows) ws.addRow(r);
+      const buffer = await wb.xlsx.writeBuffer();
+      return { fileName: 'super-liability.xlsx', buffer: Buffer.from(buffer) };
+    },
+
+    /** Leave liability: current balances × base rate = dollar liability. */
+    async leaveLiability(user) {
+      const company = user.company._id;
+      const employees = await User.find({ company, role: 'employee', isActive: true }, 'firstName lastName employeeId baseRate leaveBalances').lean();
+      return employees.map((e) => {
+        const r = e.baseRate ?? 0;
+        const b = e.leaveBalances ?? {};
+        return {
+          name: `${e.firstName} ${e.lastName}`,
+          employeeId: e.employeeId,
+          annualHours: round2(b.annual ?? 0),
+          annualLiability: round2((b.annual ?? 0) * r),
+          personalHours: round2(b.personal ?? 0),
+          personalLiability: round2((b.personal ?? 0) * r),
+          longServiceHours: round2(b.longService ?? 0),
+          longServiceLiability: round2((b.longService ?? 0) * r),
+          totalLiability: round2(((b.annual ?? 0) + (b.personal ?? 0) + (b.longService ?? 0)) * r),
+        };
+      });
+    },
+
+    async leaveLiabilityXlsx(user) {
+      const rows = await this.leaveLiability(user);
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'RosterPro';
+      const ws = wb.addWorksheet('Leave Liability');
+      const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4318FF' } };
+      const headerFont = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+      const moneyFmt = '$#,##0.00';
+      ws.columns = [
+        { header: 'Employee', key: 'name', width: 24 },
+        { header: 'ID', key: 'employeeId', width: 12 },
+        { header: 'Annual (hrs)', key: 'annualHours', width: 14, style: { numFmt: '0.00' } },
+        { header: 'Annual ($)', key: 'annualLiability', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Personal (hrs)', key: 'personalHours', width: 14, style: { numFmt: '0.00' } },
+        { header: 'Personal ($)', key: 'personalLiability', width: 14, style: { numFmt: moneyFmt } },
+        { header: 'Long service (hrs)', key: 'longServiceHours', width: 16, style: { numFmt: '0.00' } },
+        { header: 'Long service ($)', key: 'longServiceLiability', width: 16, style: { numFmt: moneyFmt } },
+        { header: 'Total ($)', key: 'totalLiability', width: 14, style: { numFmt: moneyFmt } },
+      ];
+      ws.getRow(1).eachCell((cell) => { cell.fill = headerFill; cell.font = headerFont; });
+      for (const r of rows) ws.addRow(r);
+      const buffer = await wb.xlsx.writeBuffer();
+      return { fileName: 'leave-liability.xlsx', buffer: Buffer.from(buffer) };
     },
   };
 }

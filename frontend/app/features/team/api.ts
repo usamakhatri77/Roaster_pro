@@ -7,6 +7,7 @@ export interface PayDetails {
   /** Last three digits of the TFN on file, or null when there's none. */
   tfnLast3: string | null;
   taxFreeThreshold: boolean;
+  hasHecsHelp: boolean;
 }
 
 export interface LeaveBalances {
@@ -58,6 +59,7 @@ export interface PayDetailsInput {
   superFund?: { name: string; usi?: string; memberNumber?: string };
   tfn?: string;
   taxFreeThreshold?: boolean;
+  hasHecsHelp?: boolean;
 }
 
 /** Team directory and HR profiles (/api/employees). */

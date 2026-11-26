@@ -19,7 +19,11 @@ const companySchema = new mongoose.Schema(
       bank: {
         accountName: { type: String, trim: true, default: '' },
         bsb: { type: String, trim: true, default: '' },
+        /** Plaintext kept for backward compatibility — new installs should use accountNumberEncrypted. */
         accountNumber: { type: String, trim: true, default: '' },
+        /** AES-encrypted account number. Used in preference to plaintext when present. */
+        accountNumberEncrypted: { type: String, select: false, default: '' },
+        last4: { type: String, default: '' },
         /** Three-letter APCA bank code, e.g. CBA, WBC, NAB, ANZ. */
         bankCode: { type: String, trim: true, uppercase: true, default: '' },
         /** Six-digit APCA user identification number issued by the bank. */
@@ -41,7 +45,7 @@ const companySchema = new mongoose.Schema(
 export const Company = mongoose.model('Company', companySchema);
 
 /** Everything an admin edits on the settings screen. */
-export function presentCompanySettings(c) {
+export function presentCompanySettings(c, { decryptedAccountNumber } = {}) {
   const bank = c.payroll?.bank ?? {};
   return {
     ...c.toJSON(),
@@ -52,7 +56,8 @@ export function presentCompanySettings(c) {
       bank: {
         accountName: bank.accountName ?? '',
         bsb: bank.bsb ?? '',
-        accountNumber: bank.accountNumber ?? '',
+        accountNumber: decryptedAccountNumber || bank.accountNumber || '',
+        last4: bank.last4 || '',
         bankCode: bank.bankCode ?? '',
         apcaId: bank.apcaId ?? '',
       },

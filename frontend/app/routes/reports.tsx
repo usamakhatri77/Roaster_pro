@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, BarChart, ButtonLink, SegmentedControl, WidgetCard, type Tone } from "~/components/ui";
+import { Badge, BarChart, ButtonLink, Icon, SegmentedControl, WidgetCard, type Tone } from "~/components/ui";
 import { pageTitle } from "~/config/brand";
 import { reportsApi, type WorkforceCostReport } from "~/features/reports/api";
 import { Loadable, PageHeader, RequirePermission } from "~/features/workforce";
@@ -8,14 +8,23 @@ import { hours, money, money0, plural } from "~/lib/format";
 
 export const meta = () => [{ title: pageTitle("Reports") }];
 
-type Tab = "wage" | "overtime" | "outlet" | "superTax";
+type Tab = "wage" | "overtime" | "outlet" | "superTax" | "downloads";
 
 const TABS: Record<Tab, { label: string; title: string; sub: string }> = {
   wage: { label: "Wage cost", title: "Wage cost analysis", sub: "Total wage cost per week across all outlets" },
   overtime: { label: "Overtime", title: "Overtime analysis", sub: "Overtime hours per week" },
   outlet: { label: "By outlet", title: "Cost by outlet", sub: "Last fortnight by outlet — ordinary (cyan) vs penalties and overtime (purple)" },
   superTax: { label: "Super & tax", title: "Super & tax analysis", sub: "Estimated PAYG withholding plus superannuation per week" },
+  downloads: { label: "Excel reports", title: "Download reports", sub: "Formatted Excel workbooks generated from pay run data" },
 };
+
+const REPORT_TYPES = [
+  { label: "Workforce cost", description: "Eight-week summary with outlet breakdown and period comparison.", url: reportsApi.xlsxUrl, icon: "monitoring" },
+  { label: "Salary register", description: "Every pay run item — employee, period, gross, PAYG, HECS/HELP, super, net.", url: reportsApi.salaryRegisterUrl, icon: "receipt_long" },
+  { label: "Tax summary", description: "Per-employee totals for the financial year — gross, PAYG, HECS/HELP, super.", url: reportsApi.taxSummaryUrl, icon: "account_balance" },
+  { label: "Super liability", description: "Outstanding super per employee grouped by fund.", url: reportsApi.superLiabilityUrl, icon: "savings" },
+  { label: "Leave liability", description: "Current leave balances multiplied by each employee's base rate.", url: reportsApi.leaveLiabilityUrl, icon: "event_available" },
+] as const;
 
 export default function ReportsRoute() {
   return (
@@ -37,18 +46,42 @@ function ReportsPage() {
         <SegmentedControl label="Report" value={tab} onChange={setTab} options={(Object.keys(TABS) as Tab[]).map((value) => ({ value, label: TABS[value].label }))} />
         <div className="flex-1" />
         <ButtonLink size="sm" leftIcon="table_view" to={reportsApi.csvUrl} reloadDocument download>
-          Excel (CSV)
+          CSV
         </ButtonLink>
         <ButtonLink size="sm" variant="secondary" leftIcon="picture_as_pdf" to={reportsApi.pdfUrl} reloadDocument download>
           PDF
         </ButtonLink>
       </div>
-      <Loadable query={report}>{(r) => <ReportBody report={r} tab={tab} />}</Loadable>
+      {tab === "downloads" ? (
+        <WidgetCard title={TABS.downloads.title} subtitle={TABS.downloads.sub}>
+          <div className="flex flex-col gap-1">
+            {REPORT_TYPES.map((r) => (
+              <a
+                key={r.label}
+                href={r.url}
+                download
+                className="flex items-center gap-4 rounded-lg px-4 py-3 transition-colors hover:bg-brand-50"
+              >
+                <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-500">
+                  <Icon name={r.icon} size={20} filled />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="type-label font-bold text-heading">{r.label}</div>
+                  <div className="type-caption text-muted">{r.description}</div>
+                </div>
+                <Icon name="download" size={20} className="shrink-0 text-muted" />
+              </a>
+            ))}
+          </div>
+        </WidgetCard>
+      ) : (
+        <Loadable query={report}>{(r) => <ReportBody report={r} tab={tab} />}</Loadable>
+      )}
     </>
   );
 }
 
-function ReportBody({ report: r, tab }: { report: WorkforceCostReport; tab: Tab }) {
+function ReportBody({ report: r, tab }: { report: WorkforceCostReport; tab: Exclude<Tab, "downloads"> }) {
   const last = r.labels.length - 1;
   const chart =
     tab === "outlet" ? (

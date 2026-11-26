@@ -75,6 +75,7 @@ export function renderPayslipPdf({ company, run, item }) {
   y += 10;
   header('DEDUCTIONS & CONTRIBUTIONS');
   row('PAYG withholding', '', 'ATO tables', `-${money(item.payg)}`, { color: '#EE5D50' });
+  if (item.hecsHelp > 0) row('HECS/HELP repayment', '', 'ATO rates', `-${money(item.hecsHelp)}`, { color: '#EE5D50' });
   row('Net pay', '', '', money(item.net), { bold: true, color: '#01B574' });
   row(`Superannuation (${PAYROLL_POLICY.superRate * 100}% of ${money(item.ote)})`, '', item.superFund || 'Default fund', money(item.super));
 

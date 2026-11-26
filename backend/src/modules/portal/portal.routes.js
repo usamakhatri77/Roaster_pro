@@ -1,6 +1,6 @@
 import { ACCESS } from '../../config/access.policy.js';
 import { AppError } from '../../lib/errors.js';
-import { body, hhmm, idParams, isoDate, objectId, optionalStr, query } from '../../lib/schema.js';
+import { body, hhmm, idParams, isoDate, objectId, optionalStr, query, str } from '../../lib/schema.js';
 import { normalizeAuPhone } from '../../lib/validators.js';
 import { findEmployee, listEmployeeDocs } from '../employees/employee.service.js';
 import { createRosterService } from '../rosters/roster.service.js';
@@ -11,6 +11,7 @@ import { createAppraisalService } from '../appraisals/appraisal.service.js';
 import { scoresSchema } from '../appraisals/appraisal.routes.js';
 import { payDetailsBody } from '../employees/employee.routes.js';
 import { createTeamService } from '../employees/team.service.js';
+import { createBankAccountService } from '../bank-accounts/bank-account.service.js';
 import { LEAVE_TYPES } from '../leave/leave-request.model.js';
 import { createLeaveService } from '../leave/leave.service.js';
 import { createPayrollService } from '../payroll/payroll.service.js';
@@ -90,6 +91,7 @@ export default async function portalRoutes(app) {
   const payroll = createPayrollService(app);
   const team = createTeamService(app);
   const appraisals = createAppraisalService();
+  const bank = createBankAccountService(app);
   const me = app.access(ACCESS.selfService);
 
   // --- Roster ---
@@ -183,4 +185,22 @@ export default async function portalRoutes(app) {
     appraisal: await appraisals.selfAssess(req.user, req.params.id, req.body),
   }));
   app.post('/appraisals/:id/acknowledge', { ...me, schema: idParams }, async (req) => ({ appraisal: await appraisals.acknowledge(req.user, req.params.id) }));
+
+  // --- Bank accounts (split payments) ---
+  app.get('/bank-accounts', me, async (req) => ({ accounts: await bank.listAccounts(req.user, req.user._id) }));
+  app.post('/bank-accounts/request', {
+    ...me,
+    schema: body({
+      type: { type: 'string', enum: ['add', 'update', 'remove'] },
+      proposed: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { accountName: str(32), bsb: str(7), accountNumber: str(12), splitType: { type: 'string', enum: ['percentage', 'fixed', 'remainder'] }, splitValue: { type: 'number', minimum: 0, maximum: 100000 } },
+      },
+      existingAccountIndex: { type: 'integer', minimum: 0, maximum: 10 },
+    }, ['type']),
+  }, async (req, reply) => {
+    reply.code(201);
+    return { request: await bank.requestChange(req.user, req.user._id, req.body) };
+  });
 }

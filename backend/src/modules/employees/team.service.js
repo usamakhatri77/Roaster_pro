@@ -56,6 +56,7 @@ export function createTeamService(app) {
       superFund: e.superFund?.name ? { name: e.superFund.name, usi: e.superFund.usi ?? '', memberNumber: e.superFund.memberNumber ?? '' } : null,
       tfnLast3,
       taxFreeThreshold: e.taxFreeThreshold ?? true,
+      hasHecsHelp: e.hasHecsHelp ?? false,
     };
   }
 
@@ -79,7 +80,7 @@ export function createTeamService(app) {
   }
 
   /** Validates + applies bank / super / TFN input to a user document (shared with the portal). */
-  function applyPayDetails(e, { bankAccount, superFund, tfn, taxFreeThreshold }) {
+  function applyPayDetails(e, { bankAccount, superFund, tfn, taxFreeThreshold, hasHecsHelp }) {
     const fields = {};
     if (bankAccount) {
       const bsb = normalizeBsb(bankAccount.bsb);
@@ -96,6 +97,7 @@ export function createTeamService(app) {
     }
     if (superFund) e.superFund = superFund;
     if (taxFreeThreshold !== undefined) e.taxFreeThreshold = taxFreeThreshold;
+    if (hasHecsHelp !== undefined) e.hasHecsHelp = hasHecsHelp;
     if (Object.keys(fields).length) throw invalid(fields);
   }
 
